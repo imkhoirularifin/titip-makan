@@ -15,7 +15,7 @@ import { hasUnpriced, isPayable, orderTotal, rp, sameName, unpricedLines, type S
 export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: string; destination: React.ReactNode }) {
   const payable = s.orders.filter((o) => isPayable(s, o));
   const [picked, setPicked] = useState<string[]>(() => payable.filter((o) => sameName(o.nama, myName)).map((o) => o.id));
-  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [totalDiisi, setTotalDiisi] = useState("");
   const [pembayar, setPembayar] = useState(myName);
   const [bukti, setBukti] = useState<Uploaded | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -25,17 +25,18 @@ export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: str
 
   const chosen = payable.filter((o) => picked.includes(o.id));
   const lines = unpricedLines(chosen);
-  const total =
-    chosen.reduce((t, o) => t + orderTotal(s, o), 0) + lines.reduce((t, l) => t + (Number(prices[l.key]) || 0) * l.qty, 0);
+  const known = chosen.reduce((t, o) => t + orderTotal(s, o), 0);
+  // With unpriced items the payer types one amount from the receipt; item prices stay empty.
+  const needsTotal = lines.length > 0;
+  const total = needsTotal ? Number(totalDiisi) || 0 : known;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const errs: string[] = [];
     if (uploading) errs.push("Tunggu file bukti selesai diunggah.");
     if (!chosen.length) errs.push("Centang minimal satu titipan yang dibayar.");
-    lines.forEach((l) => {
-      if (!(Number(prices[l.key]) > 0)) errs.push(`Isi harga satuan ${l.nama} dari kemasan.`);
-    });
+    if (needsTotal && !(total > 0)) errs.push("Isi total yang kamu bayar sesuai struk atau kemasan.");
+    else if (needsTotal && total < known) errs.push(`Total tidak boleh kurang dari harga yang sudah diketahui (${rp(known)}).`);
     if (!pembayar.trim()) errs.push("Nama pembayar wajib diisi.");
     if (!bukti) errs.push("Bukti pembayaran wajib dilampirkan (foto atau PDF).");
     setErrors(errs);
@@ -49,7 +50,7 @@ export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: str
         orderIds: chosen.map((o) => o.id),
         pembayar,
         bukti: { key: bukti!.key, type: bukti!.type, name: bukti!.name },
-        hargaDiisi: lines.map((l) => ({ key: l.key, harga: Number(prices[l.key]) })),
+        totalDiisi: needsTotal ? total : undefined,
       });
       if (res && !res.ok) {
         setErrors([res.error]);
@@ -100,30 +101,24 @@ export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: str
             ))}
           </ul>
 
-          {lines.length > 0 && (
-            <div className="mt-4 grid grid-cols-1 gap-3">
-              <div>
-                <h3 className="text-base font-semibold">Harga dari kemasan</h3>
-                <p className="text-sm text-muted-foreground">Menu ini belum punya harga di daftar. Isi harga satuan sesuai yang tertera di kemasan atau struk.</p>
-              </div>
-              {lines.map((l) => (
-                <div key={l.key} className="grid grid-cols-1 gap-2">
-                  <Label htmlFor={`hp-${l.key}`}>
-                    {l.nama}{" "}
-                    <span className="font-normal text-muted-foreground">
-                      ({l.qty} porsi: {l.owners.join(", ")})
-                    </span>
-                  </Label>
-                  <Input
-                    id={`hp-${l.key}`}
-                    inputMode="numeric"
-                    placeholder="Harga satuan dalam rupiah"
-                    className="tabular"
-                    value={prices[l.key] ?? ""}
-                    onChange={(e) => setPrices((p) => ({ ...p, [l.key]: e.target.value.replace(/[^\d]/g, "") }))}
-                  />
-                </div>
-              ))}
+          {needsTotal && (
+            <div className="mt-4 grid grid-cols-1 gap-2">
+              <Label htmlFor="total-diisi" className="text-base font-semibold">
+                Total yang kamu bayar
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                Ada menu tanpa harga: {lines.map((l) => `${l.qty}x ${l.nama}`).join(", ")}. Isi total keseluruhan sesuai struk atau
+                kemasan, tidak perlu harga per menu.
+                {known > 0 && ` Harga yang sudah diketahui: ${rp(known)}.`}
+              </p>
+              <Input
+                id="total-diisi"
+                inputMode="numeric"
+                placeholder="Total dalam rupiah"
+                className="tabular"
+                value={totalDiisi}
+                onChange={(e) => setTotalDiisi(e.target.value.replace(/[^\d]/g, ""))}
+              />
             </div>
           )}
         </CardContent>

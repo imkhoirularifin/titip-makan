@@ -126,7 +126,7 @@ function PriceAlert({ s, admin }: { s: SessionDTO; admin: boolean }) {
     <div className="rounded-2xl bg-warn p-4 text-sm text-warn-foreground">
       <p>
         <strong>{missing.length} menu yang dipesan belum punya harga</strong> ({missing.map((m) => m.nama).join(", ")}). Total titipan terkait masih sementara.{" "}
-        {s.status === "tutup" ? "Pembayar bisa mengisi harga dari kemasan saat mengirim bukti." : "Harganya bisa diisi pembayar dari kemasan setelah sesi ditutup."}
+        {s.status === "tutup" ? "Pembayar cukup mengisi total keseluruhan dari struk saat mengirim bukti." : "Setelah sesi ditutup, pembayar cukup mengisi total keseluruhan dari struk."}
       </p>
       {admin && (
         <div className="mt-3">

@@ -335,7 +335,7 @@ function OrderForm({
                 <span>Subtotal{s.biayaLain ? ", belum termasuk ongkir" : ""}</span>
                 <span className="tabular font-semibold">{rp(subtotal)}</span>
               </div>
-              {pickedUnpriced && <p className="mt-1 text-xs text-muted-foreground">Menu tanpa harga diisi nanti, oleh admin atau dari kemasan saat bayar.</p>}
+              {pickedUnpriced && <p className="mt-1 text-xs text-muted-foreground">Menu tanpa harga dihitung nanti, oleh admin atau dari struk saat bayar.</p>}
               <div className="mt-4 grid grid-cols-1 gap-2">
                 <Label htmlFor="order-nama">
                   Nama kamu <span className="font-normal text-muted-foreground">(wajib)</span>
@@ -413,7 +413,7 @@ function OrderCard({ s, o, mine, canEdit, onEdit }: { s: SessionDTO; o: OrderDTO
               {i.qty}× {i.nama}
               {i.dariKemasan && <span className="text-xs text-muted-foreground"> (harga dari kemasan)</span>}
             </span>
-            <span className={cn("tabular shrink-0", !hasPrice(i) && "text-muted-foreground")}>{hasPrice(i) ? rp(i.harga * i.qty) : "Harga belum ada"}</span>
+            <span className={cn("tabular shrink-0", !hasPrice(i) && "text-muted-foreground")}>{hasPrice(i) ? rp(i.harga * i.qty) : paidBy ? "Termasuk dibayar" : "Harga belum ada"}</span>
           </li>
         ))}
       </ul>
@@ -425,11 +425,23 @@ function OrderCard({ s, o, mine, canEdit, onEdit }: { s: SessionDTO; o: OrderDTO
             <span className="tabular">{rp(fee)}</span>
           </div>
         )}
-        <div className="flex justify-between font-semibold">
-          <span>Total{unpriced ? " sementara" : ""}</span>
-          <span className="tabular">{rp(orderTotal(s, o))}</span>
-        </div>
-        {unpriced && <p className="text-xs text-muted-foreground">Belum termasuk menu tanpa harga.{s.status === "tutup" ? " Harganya diisi dari kemasan saat membayar." : ""}</p>}
+        {!(unpriced && paidBy) && (
+          <div className="flex justify-between font-semibold">
+            <span>Total{unpriced ? " sementara" : ""}</span>
+            <span className="tabular">{rp(orderTotal(s, o))}</span>
+          </div>
+        )}
+        {unpriced && paidBy && (
+          <div className="flex justify-between font-semibold text-primary">
+            <span>Dibayar{paidBy.orderIds.length > 1 ? ` (${paidBy.orderIds.length} titipan)` : ""}</span>
+            <span className="tabular">{rp(paidBy.total)}</span>
+          </div>
+        )}
+        {unpriced && !paidBy && (
+          <p className="text-xs text-muted-foreground">
+            Belum termasuk menu tanpa harga.{s.status === "tutup" ? " Pembayar mengisi total dari struk saat membayar." : ""}
+          </p>
+        )}
       </div>
       {paidBy && !sameName(paidBy.pembayar, o.nama) && <p className="mt-2 text-xs text-muted-foreground">Dibayar oleh {paidBy.pembayar}</p>}
       {canEdit && (

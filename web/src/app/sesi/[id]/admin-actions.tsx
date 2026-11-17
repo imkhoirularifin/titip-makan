@@ -20,7 +20,7 @@ export function AdminActions({ s }: { s: SessionDTO }) {
             trigger="Tutup sesi"
             triggerVariant="default"
             title="Tutup sesi?"
-            description={closeBody + (missing ? ` Catatan: ${missing} menu yang dipesan belum punya harga; pembayar akan diminta mengisi harga dari kemasan.` : "")}
+            description={closeBody + (missing ? ` Catatan: ${missing} menu yang dipesan belum punya harga; pembayar akan diminta mengisi total dari struk.` : "")}
             confirmLabel="Tutup sesi"
             successMessage="Sesi ditutup. Penitip sekarang bisa mengirim bukti pembayaran."
             onConfirm={() => closeSession(s.id)}

@@ -61,7 +61,6 @@ export const hasUnpriced = (o: OrderDTO) => o.items.some((i) => !hasPrice(i));
 export const feeShare = (s: Pick<SessionDTO, "biayaLain" | "orders">) =>
   s.biayaLain > 0 && s.orders.length ? Math.ceil(s.biayaLain / s.orders.length) : 0;
 export const orderTotal = (s: SessionDTO, o: OrderDTO) => itemsTotal(o) + feeShare(s);
-export const sessionTotal = (s: SessionDTO) => s.orders.reduce((t, o) => t + orderTotal(s, o), 0);
 export const isPastDeadline = (s: Pick<SessionDTO, "batasPesan">, now = Date.now()) =>
   !!s.batasPesan && new Date(s.batasPesan).getTime() < now;
 export const canOrder = (s: SessionDTO, now = Date.now()) => s.status === "buka" && !isPastDeadline(s, now);
@@ -71,10 +70,17 @@ export const paymentFor = (s: SessionDTO, o: OrderDTO) => s.payments.find((p) =>
 export const payStatus = (s: SessionDTO, o: OrderDTO): OrderPayStatus => (paymentFor(s, o) ? "lunas" : "belum");
 // Orders with unpriced items stay payable: the payer fills in the price printed on the packaging.
 export const isPayable = (s: SessionDTO, o: OrderDTO) => payStatus(s, o) === "belum";
+// Paid orders count at what was actually transferred, which covers items paid with one receipt total.
+export const sessionTotal = (s: SessionDTO) =>
+  s.payments.reduce((t, p) => t + p.total, 0) + s.orders.filter((o) => isPayable(s, o)).reduce((t, o) => t + orderTotal(s, o), 0);
+// An unpriced item stops mattering once its order is paid: the payer's total already includes it.
+export const needsPrice = (s: SessionDTO, o: OrderDTO) => hasUnpriced(o) && isPayable(s, o);
 export const lunasCount = (s: SessionDTO) => s.orders.filter((o) => payStatus(s, o) === "lunas").length;
 
 export const unpricedOrderedMenu = (s: SessionDTO) =>
-  s.menu.filter((m) => !hasPrice(m) && s.orders.some((o) => o.items.some((i) => i.menuItemId === m.id && !hasPrice(i))));
+  s.menu.filter(
+    (m) => !hasPrice(m) && s.orders.some((o) => isPayable(s, o) && o.items.some((i) => i.menuItemId === m.id && !hasPrice(i))),
+  );
 
 export type UnpricedLine = { key: string; menuItemId: string | null; nama: string; qty: number; owners: string[] };
 
@@ -122,7 +128,7 @@ export function waText(s: SessionDTO, link: string, withFiles = false) {
     if (o.catatan) L.push(`   Catatan: ${o.catatan}`);
   });
   const summary: string[] = [];
-  if (s.orders.length && !s.orders.some(hasUnpriced)) summary.push(`*Total semua: ${rp(sessionTotal(s))}*`);
+  if (s.orders.length && !s.orders.some((o) => needsPrice(s, o))) summary.push(`*Total semua: ${rp(sessionTotal(s))}*`);
   if (closed) summary.push(`Lunas: ${lunasCount(s)}/${s.orders.length} orang`);
   if (summary.length) L.push("", ...summary);
   if (closed && (s.rekening || s.qrisUrl)) {
