@@ -122,6 +122,8 @@ export function waText(s: SessionDTO, link: string, withFiles = false) {
   if (!s.orders.length) L.push("Belum ada titipan.");
   // A total that leaves out unpriced items would mislead the group, so amounts appear only once every price is known.
   s.orders.forEach((o, i) => {
+    // A blank line between orders keeps a long list readable in the chat.
+    if (i > 0) L.push("");
     const amount = hasUnpriced(o) ? "" : `: ${rp(orderTotal(s, o))}`;
     L.push(`${i + 1}. *${o.nama}*${amount}${closed ? ` (${PAY_LABEL[payStatus(s, o)]})` : ""}`);
     o.items.forEach((it) => L.push(`   - ${it.qty}x ${it.nama}`));
