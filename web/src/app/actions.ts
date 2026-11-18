@@ -8,6 +8,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { clearAdminCookie, getMyName, isAdmin, passwordMatches, requireAdmin, setAdminCookie, setMyName } from "@/lib/auth";
 import { canOrder, isPayable, orderTotal, rp, sameName, unpricedLines } from "@/lib/domain";
+import { clientKey, lockedFor, recordFailure, recordSuccess } from "@/lib/login-guard";
 import { readMenu, type ReadMenuResult } from "@/lib/menu-reader";
 import { getSession, sessionFileKeys } from "@/lib/queries";
 import { fail, UserError } from "@/lib/errors";
@@ -45,8 +46,16 @@ const isUniqueViolation = (err: unknown): boolean => {
 /* Admin sign-in */
 
 export async function login(_prev: { error: string } | null, formData: FormData) {
+  const key = await clientKey();
+  const wait = lockedFor(key);
+  if (wait) return { error: `Terlalu banyak percobaan. Coba lagi dalam ${Math.ceil(wait / 60000)} menit.` };
   const password = String(formData.get("password") ?? "");
-  if (!passwordMatches(password)) return { error: "Password salah. Cek nilai ADMIN_PASSWORD di file .env.local." };
+  if (!passwordMatches(password)) {
+    const left = await recordFailure(key);
+    if (left <= 0) return { error: "Terlalu banyak percobaan. Login dikunci 15 menit." };
+    return { error: left <= 2 ? `Password salah. Sisa ${left} percobaan.` : "Password salah." };
+  }
+  recordSuccess(key);
   await setAdminCookie();
   const next = String(formData.get("next") ?? "/");
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");

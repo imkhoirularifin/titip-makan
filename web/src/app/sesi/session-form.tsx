@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { readMenuAction, saveSession, type SessionInput } from "@/app/actions";
+import { ActionBar } from "@/components/action-bar";
 import { FilePick, type Uploaded } from "@/components/file-pick";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -252,7 +253,7 @@ export function SessionForm({ initial, aiReady }: { initial: SessionFormInitial 
         </CardContent>
       </Card>
 
-      <div className="glass glass-bar fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
+      <ActionBar>
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-2 px-4 py-3">
           <Link href={backHref} className={buttonVariants({ variant: "ghost" })}>
             Batal
@@ -261,7 +262,7 @@ export function SessionForm({ initial, aiReady }: { initial: SessionFormInitial 
             {saving ? "Menyimpan..." : initial ? "Simpan perubahan" : "Buka sesi"}
           </Button>
         </div>
-      </div>
+      </ActionBar>
     </form>
   );
 }

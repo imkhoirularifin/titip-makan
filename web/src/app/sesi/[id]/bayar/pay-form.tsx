@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { submitPayment } from "@/app/actions";
+import { ActionBar } from "@/components/action-bar";
 import { FilePick, type Uploaded } from "@/components/file-pick";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -154,7 +155,7 @@ export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: str
         </CardContent>
       </Card>
 
-      <div className="glass glass-bar fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
+      <ActionBar>
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <div aria-live="polite">
             <p className="text-xs text-muted-foreground">Total yang ditransfer</p>
@@ -169,7 +170,7 @@ export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: str
             </Button>
           </div>
         </div>
-      </div>
+      </ActionBar>
     </form>
   );
 }

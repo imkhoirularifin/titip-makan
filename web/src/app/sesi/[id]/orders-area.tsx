@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { ChevronUpIcon } from "lucide-react";
 import { toast } from "sonner";
 import { deleteOrder, saveOrder } from "@/app/actions";
+import { ActionBar } from "@/components/action-bar";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PayStatus } from "@/components/status";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -169,7 +170,6 @@ function OrderForm({
   const [kategori, setKategori] = useState<string | null>(null);
   // "preview" lists the picked items; "checkout" adds name and note before saving.
   const [sheet, setSheet] = useState<null | "preview" | "checkout">(null);
-  const swipeFrom = useRef<number | null>(null);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
@@ -299,19 +299,10 @@ function OrderForm({
         </div>
       )}
 
-      {/* Tap or swipe the bar up to preview the picked items without scrolling back through the menu. */}
-      <div
-        className="glass glass-bar fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0"
-        onTouchStart={(e) => (swipeFrom.current = e.touches[0].clientY)}
-        onTouchEnd={(e) => {
-          const from = swipeFrom.current;
-          swipeFrom.current = null;
-          if (from !== null && itemCount && from - e.changedTouches[0].clientY > 30) setSheet("preview");
-        }}
-      >
-        <div className="mx-auto max-w-3xl px-4 pt-1.5 pb-3">
-          <div aria-hidden className={cn("mx-auto h-1 w-10 rounded-full bg-foreground/25", !itemCount && "invisible")} />
-          <div className="mt-1.5 flex items-center justify-between gap-3">
+      {/* Tap the summary to preview the picked items without scrolling back through the menu. */}
+      <ActionBar>
+        <div className="mx-auto max-w-3xl px-4 py-3">
+          <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               disabled={!itemCount}
@@ -332,7 +323,7 @@ function OrderForm({
             </Button>
           </div>
         </div>
-      </div>
+      </ActionBar>
 
       <Drawer open={sheet !== null} onOpenChange={(open) => {
           if (open) return;

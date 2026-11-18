@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ActionBar } from "@/components/action-bar";
 import { Backdrop } from "@/components/backdrop";
 import { SessionStatus } from "@/components/status";
 import { buttonVariants } from "@/components/ui/button";
@@ -130,14 +131,14 @@ function PaySection({ s }: { s: SessionDTO }) {
       {payableLeft ? (
         <>
           <p className="mt-3 text-sm text-muted-foreground">Bisa sekaligus membayar titipan teman, cukup satu bukti.</p>
-          <div className="glass glass-bar fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
+          <ActionBar>
             <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
               <p className="text-sm text-muted-foreground">Sudah transfer?</p>
               <Link href={`/sesi/${s.id}/bayar`} className={cn(buttonVariants({ size: "lg" }), "rounded-full")}>
                 Kirim bukti pembayaran
               </Link>
             </div>
-          </div>
+          </ActionBar>
         </>
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">
