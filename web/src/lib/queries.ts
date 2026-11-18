@@ -72,6 +72,7 @@ async function loadSessions(ids: string[]): Promise<SessionDTO[]> {
           pembayar: p.pembayar,
           total: p.total,
           orderIds: links.filter((l) => l.paymentId === p.id).map((l) => l.orderId),
+          jumlah: Object.fromEntries(links.filter((l) => l.paymentId === p.id).map((l) => [l.orderId, l.jumlah])),
           hargaDiisi: p.hargaDiisi,
           bukti: { url: fileUrl(p.buktiKey)!, type: p.buktiType, name: p.buktiName },
           dibuatPada: p.dibuatPada.toISOString(),

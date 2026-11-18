@@ -7,7 +7,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { clearAdminCookie, getMyName, isAdmin, passwordMatches, requireAdmin, setAdminCookie, setMyName } from "@/lib/auth";
-import { canOrder, isPayable, orderTotal, rp, sameName, unpricedLines } from "@/lib/domain";
+import { canOrder, hasUnpriced, isPayable, orderTotal, rp, sameName } from "@/lib/domain";
 import { clientKey, lockedFor, recordFailure, recordSuccess } from "@/lib/login-guard";
 import { readMenu, type ReadMenuResult } from "@/lib/menu-reader";
 import { getSession, sessionFileKeys } from "@/lib/queries";
@@ -314,8 +314,8 @@ const paymentInput = z.object({
   orderIds: z.array(z.string().uuid()).min(1, "Centang minimal satu titipan yang dibayar."),
   pembayar: z.string().trim().min(1, "Nama pembayar wajib diisi.").max(60),
   bukti: z.object({ key: z.string().regex(/^bukti\//, "Bukti pembayaran wajib dilampirkan."), type: z.string(), name: z.string() }),
-  // Set only when the chosen orders contain unpriced items: the payer types the full amount from the receipt.
-  totalDiisi: z.number().int().positive().max(100_000_000).optional(),
+  // Amount per order id, required for orders with unpriced items: the payer reads each one from the receipt.
+  jumlah: z.record(z.string(), z.number().int().positive().max(100_000_000)).default({}),
 });
 
 export async function submitPayment(raw: z.infer<typeof paymentInput>) {
@@ -327,13 +327,15 @@ export async function submitPayment(raw: z.infer<typeof paymentInput>) {
     if (chosen.length !== v.orderIds.length) fail("Ada titipan yang sudah dihapus. Muat ulang halaman.");
     if (chosen.some((o) => !isPayable(s, o))) fail("Ada titipan yang baru saja dibayar orang lain. Muat ulang halaman.");
 
-    const known = chosen.reduce((t, o) => t + orderTotal(s, o), 0);
-    let total = known;
-    if (unpricedLines(chosen).length) {
-      if (!v.totalDiisi) fail("Isi total yang kamu bayar sesuai struk atau kemasan.");
-      if (v.totalDiisi! < known) fail(`Total tidak boleh kurang dari harga yang sudah diketahui (${rp(known)}).`);
-      total = v.totalDiisi!;
-    }
+    const shares = chosen.map((o) => {
+      const known = orderTotal(s, o);
+      if (!hasUnpriced(o)) return { orderId: o.id, jumlah: known };
+      const typed = v.jumlah[o.id];
+      if (!typed) fail(`Isi jumlah bayar untuk ${o.nama} sesuai struk atau kemasan.`);
+      if (typed! < known) fail(`Jumlah untuk ${o.nama} tidak boleh kurang dari harga yang sudah diketahui (${rp(known)}).`);
+      return { orderId: o.id, jumlah: typed! };
+    });
+    const total = shares.reduce((t, x) => t + x.jumlah, 0);
 
     await db.transaction(async (tx) => {
       // Lock the chosen orders so two people cannot pay the same order at once.
@@ -355,7 +357,7 @@ export async function submitPayment(raw: z.infer<typeof paymentInput>) {
           buktiName: v.bukti.name,
         })
         .returning({ id: schema.payments.id });
-      await tx.insert(schema.paymentOrders).values(v.orderIds.map((orderId) => ({ paymentId: payment.id, orderId })));
+      await tx.insert(schema.paymentOrders).values(shares.map((x) => ({ paymentId: payment.id, ...x })));
     });
     if (!(await getMyName())) await setMyName(v.pembayar);
     refreshSession(v.sessionId);

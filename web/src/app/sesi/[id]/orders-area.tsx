@@ -20,12 +20,15 @@ import {
   hasPrice,
   hasUnpriced,
   orderTotal,
+  PAY_LABEL,
+  paidAmount,
   paymentFor,
   payStatus,
   rp,
   sameName,
   type MenuItemDTO,
   type OrderDTO,
+  type OrderPayStatus,
   type SessionDTO,
 } from "@/lib/domain";
 import { cn } from "@/lib/utils";
@@ -52,6 +55,8 @@ export function OrdersArea({
   const mine = s.orders.find((o) => sameName(o.nama, myName)) ?? null;
   // The viewer's own order goes first so they never have to scroll the whole list to find it.
   const ordered = mine ? [mine, ...s.orders.filter((o) => o.id !== mine.id)] : s.orders;
+  const [payFilter, setPayFilter] = useState<OrderPayStatus | null>(null);
+  const shown = payFilter ? ordered.filter((o) => payStatus(s, o) === payFilter) : ordered;
 
   const goTo = (next: Tab) => {
     setTab(next);
@@ -119,11 +124,40 @@ export function OrdersArea({
               action={open ? <Button onClick={() => goTo("pesan")}>Pilih menu</Button> : null}
             />
           ) : (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {ordered.map((o) => (
-                <OrderCard key={o.id} s={s} o={o} mine={o.id === mine?.id} canEdit={open && (admin || sameName(o.nama, myName))} onEdit={() => edit(o)} />
-              ))}
-            </ul>
+            <>
+              {closed && (
+                <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Filter status bayar">
+                  {([null, "belum", "lunas"] as const).map((k) => {
+                    const count = k ? s.orders.filter((o) => payStatus(s, o) === k).length : s.orders.length;
+                    return (
+                      <button
+                        key={k ?? "_all"}
+                        type="button"
+                        aria-pressed={payFilter === k}
+                        onClick={() => setPayFilter(k)}
+                        className={cn(
+                          "min-h-11 shrink-0 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                          payFilter === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-foreground/40",
+                        )}
+                      >
+                        {k ? PAY_LABEL[k] : "Semua"} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {!shown.length ? (
+                <p className="rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground">
+                  {payFilter === "belum" ? "Semua titipan sudah lunas." : "Belum ada titipan yang lunas."}
+                </p>
+              ) : (
+                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {shown.map((o) => (
+                    <OrderCard key={o.id} s={s} o={o} mine={o.id === mine?.id} canEdit={open && (admin || sameName(o.nama, myName))} onEdit={() => edit(o)} />
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </TabsContent>
 
@@ -430,6 +464,7 @@ function OrderCard({ s, o, mine, canEdit, onEdit }: { s: SessionDTO; o: OrderDTO
   const fee = feeShare(s);
   const unpriced = hasUnpriced(o);
   const paidBy = paymentFor(s, o);
+  const paid = paidAmount(s, o);
   return (
     <li className={cn("rounded-2xl bg-card p-4 ring-1", mine ? "ring-primary/60" : "ring-border")}>
       <div className="flex items-start justify-between gap-2">
@@ -466,8 +501,8 @@ function OrderCard({ s, o, mine, canEdit, onEdit }: { s: SessionDTO; o: OrderDTO
         )}
         {unpriced && paidBy && (
           <div className="flex justify-between font-semibold text-primary">
-            <span>Dibayar{paidBy.orderIds.length > 1 ? ` (${paidBy.orderIds.length} titipan)` : ""}</span>
-            <span className="tabular">{rp(paidBy.total)}</span>
+            <span>Dibayar{paid === null ? ` (${paidBy.orderIds.length} titipan)` : ""}</span>
+            <span className="tabular">{rp(paid ?? paidBy.total)}</span>
           </div>
         )}
         {unpriced && !paidBy && (

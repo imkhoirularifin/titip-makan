@@ -11,12 +11,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { hasUnpriced, isPayable, orderTotal, rp, sameName, unpricedLines, type SessionDTO } from "@/lib/domain";
+import { hasUnpriced, isPayable, orderTotal, rp, sameName, unpricedLines, type OrderDTO, type SessionDTO } from "@/lib/domain";
 
 export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: string; destination: React.ReactNode }) {
   const payable = s.orders.filter((o) => isPayable(s, o));
   const [picked, setPicked] = useState<string[]>(() => payable.filter((o) => sameName(o.nama, myName)).map((o) => o.id));
-  const [totalDiisi, setTotalDiisi] = useState("");
+  const [jumlah, setJumlah] = useState<Record<string, string>>({});
   const [pembayar, setPembayar] = useState(myName);
   const [bukti, setBukti] = useState<Uploaded | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -25,19 +25,21 @@ export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: str
   const errorBox = useRef<HTMLDivElement>(null);
 
   const chosen = payable.filter((o) => picked.includes(o.id));
-  const lines = unpricedLines(chosen);
-  const known = chosen.reduce((t, o) => t + orderTotal(s, o), 0);
-  // With unpriced items the payer types one amount from the receipt; item prices stay empty.
-  const needsTotal = lines.length > 0;
-  const total = needsTotal ? Number(totalDiisi) || 0 : known;
+  // Orders with unpriced items get their own amount from the receipt, so a payer covering friends can split it fairly.
+  const typedOrders = chosen.filter(hasUnpriced);
+  const share = (o: OrderDTO) => (hasUnpriced(o) ? Number(jumlah[o.id]) || 0 : orderTotal(s, o));
+  const total = chosen.reduce((t, o) => t + share(o), 0);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const errs: string[] = [];
     if (uploading) errs.push("Tunggu file bukti selesai diunggah.");
     if (!chosen.length) errs.push("Centang minimal satu titipan yang dibayar.");
-    if (needsTotal && !(total > 0)) errs.push("Isi total yang kamu bayar sesuai struk atau kemasan.");
-    else if (needsTotal && total < known) errs.push(`Total tidak boleh kurang dari harga yang sudah diketahui (${rp(known)}).`);
+    for (const o of typedOrders) {
+      const known = orderTotal(s, o);
+      if (!(share(o) > 0)) errs.push(`Isi jumlah bayar untuk ${o.nama} sesuai struk atau kemasan.`);
+      else if (share(o) < known) errs.push(`Jumlah untuk ${o.nama} tidak boleh kurang dari harga yang sudah diketahui (${rp(known)}).`);
+    }
     if (!pembayar.trim()) errs.push("Nama pembayar wajib diisi.");
     if (!bukti) errs.push("Bukti pembayaran wajib dilampirkan (foto atau PDF).");
     setErrors(errs);
@@ -51,7 +53,7 @@ export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: str
         orderIds: chosen.map((o) => o.id),
         pembayar,
         bukti: { key: bukti!.key, type: bukti!.type, name: bukti!.name },
-        totalDiisi: needsTotal ? total : undefined,
+        jumlah: Object.fromEntries(typedOrders.map((o) => [o.id, share(o)])),
       });
       if (res && !res.ok) {
         setErrors([res.error]);
@@ -102,24 +104,35 @@ export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: str
             ))}
           </ul>
 
-          {needsTotal && (
-            <div className="mt-4 grid grid-cols-1 gap-2">
-              <Label htmlFor="total-diisi" className="text-base font-semibold">
-                Total yang kamu bayar
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                Ada menu tanpa harga: {lines.map((l) => `${l.qty}x ${l.nama}`).join(", ")}. Isi total keseluruhan sesuai struk atau
-                kemasan, tidak perlu harga per menu.
-                {known > 0 && ` Harga yang sudah diketahui: ${rp(known)}.`}
-              </p>
-              <Input
-                id="total-diisi"
-                inputMode="numeric"
-                placeholder="Total dalam rupiah"
-                className="tabular"
-                value={totalDiisi}
-                onChange={(e) => setTotalDiisi(e.target.value.replace(/[^\d]/g, ""))}
-              />
+          {typedOrders.length > 0 && (
+            <div className="mt-4 grid grid-cols-1 gap-3">
+              <div>
+                <p className="text-base font-semibold">Jumlah bayar per titipan</p>
+                <p className="text-sm text-muted-foreground">
+                  Ada menu tanpa harga. Isi jumlah tiap orang sesuai struk atau kemasan, tidak perlu harga per menu.
+                </p>
+              </div>
+              {typedOrders.map((o) => {
+                const lines = unpricedLines([o]);
+                const known = orderTotal(s, o);
+                return (
+                  <div key={o.id} className="grid grid-cols-1 gap-1.5">
+                    <Label htmlFor={`jumlah-${o.id}`}>{o.nama}</Label>
+                    <Input
+                      id={`jumlah-${o.id}`}
+                      inputMode="numeric"
+                      placeholder="Jumlah dalam rupiah"
+                      className="tabular"
+                      value={jumlah[o.id] ?? ""}
+                      onChange={(e) => setJumlah((j) => ({ ...j, [o.id]: e.target.value.replace(/[^\d]/g, "") }))}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Tanpa harga: {lines.map((l) => `${l.qty}x ${l.nama}`).join(", ")}
+                      {known > 0 && `. Sudah diketahui ${rp(known)}.`}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
           )}
         </CardContent>

@@ -109,7 +109,14 @@ export default async function SessionPage(props: PageProps<"/sesi/[id]">) {
                 <ProofCard
                   key={p.id}
                   p={p}
-                  names={p.orderIds.map((oid) => s.orders.find((o) => o.id === oid)?.nama).filter((n): n is string => !!n)}
+                  names={p.orderIds
+                    .map((oid) => {
+                      const nama = s.orders.find((o) => o.id === oid)?.nama;
+                      const share = p.jumlah[oid];
+                      // A split payment lists each person's share so the group can check it against the receipt.
+                      return nama && p.orderIds.length > 1 && typeof share === "number" ? `${nama} (${rp(share)})` : nama;
+                    })
+                    .filter((n): n is string => !!n)}
                 />
               ))}
             </ul>

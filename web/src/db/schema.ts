@@ -99,6 +99,8 @@ export const paymentOrders = pgTable(
     orderId: uuid("order_id")
       .notNull()
       .references(() => orders.id, { onDelete: "cascade" }),
+    // This order's share of the payment total. Null on payments made before shares were recorded.
+    jumlah: integer("jumlah"),
   },
   (t) => [primaryKey({ columns: [t.paymentId, t.orderId] })],
 );

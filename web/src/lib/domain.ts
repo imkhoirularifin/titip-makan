@@ -15,6 +15,8 @@ export type PaymentDTO = {
   pembayar: string;
   total: number;
   orderIds: string[];
+  // Each order's share of the total; null for payments made before shares were recorded.
+  jumlah: Record<string, number | null>;
   hargaDiisi: { menuItemId: string | null; nama: string; harga: number }[];
   bukti: { url: string; type: string; name: string };
   dibuatPada: string;
@@ -69,6 +71,14 @@ export const canOrder = (s: SessionDTO, now = Date.now()) => s.status === "buka"
 export const paymentFor = (s: SessionDTO, o: OrderDTO) => s.payments.find((p) => p.orderIds.includes(o.id)) ?? null;
 export const payStatus = (s: SessionDTO, o: OrderDTO): OrderPayStatus => (paymentFor(s, o) ? "lunas" : "belum");
 // Orders with unpriced items stay payable: the payer fills in the price printed on the packaging.
+// What this order cost its payer, or null when an old multi-order payment never split its total.
+export function paidAmount(s: SessionDTO, o: OrderDTO) {
+  const p = paymentFor(s, o);
+  if (!p) return null;
+  const share = p.jumlah[o.id];
+  if (typeof share === "number") return share;
+  return p.orderIds.length === 1 ? p.total : null;
+}
 export const isPayable = (s: SessionDTO, o: OrderDTO) => payStatus(s, o) === "belum";
 // Paid orders count at what was actually transferred, which covers items paid with one receipt total.
 export const sessionTotal = (s: SessionDTO) =>
