@@ -108,6 +108,10 @@
       background: rgb(20 34 25 / 0.96);
     }
   }
+  /* The sticky action bar sits over menu text, so it needs a near-solid fill to keep its own text legible. */
+  .glass-bar {
+    background: rgb(16 28 21 / 0.94);
+  }
 
   /* Receipt rule: the dashed line that separates order lines from totals, like a shop receipt. */
   .receipt-rule {

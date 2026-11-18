@@ -80,12 +80,12 @@ export default async function SessionPage(props: PageProps<"/sesi/[id]">) {
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <ShareDialog s={s} />
+          {admin && unpricedOrderedMenu(s).length > 0 && <PriceDialog sessionId={s.id} missing={unpricedOrderedMenu(s)} />}
           {admin && <AdminActions s={s} />}
         </div>
       </section>
 
       <div className="mt-5 grid grid-cols-1 gap-5">
-        <PriceAlert s={s} admin={admin} />
         {s.status === "buka" && isPastDeadline(s) && (
           <div className="rounded-2xl bg-warn p-4 text-sm text-warn-foreground">
             Batas pesan sudah lewat ({when(s.batasPesan)}), jadi titipan baru tidak bisa dibuat.{" "}
@@ -119,24 +119,6 @@ export default async function SessionPage(props: PageProps<"/sesi/[id]">) {
   );
 }
 
-function PriceAlert({ s, admin }: { s: SessionDTO; admin: boolean }) {
-  const missing = unpricedOrderedMenu(s);
-  if (!missing.length) return null;
-  return (
-    <div className="rounded-2xl bg-warn p-4 text-sm text-warn-foreground">
-      <p>
-        <strong>{missing.length} menu yang dipesan belum punya harga</strong> ({missing.map((m) => m.nama).join(", ")}). Total titipan terkait masih sementara.{" "}
-        {s.status === "tutup" ? "Pembayar cukup mengisi total keseluruhan dari struk saat mengirim bukti." : "Setelah sesi ditutup, pembayar cukup mengisi total keseluruhan dari struk."}
-      </p>
-      {admin && (
-        <div className="mt-3">
-          <PriceDialog sessionId={s.id} missing={missing} />
-        </div>
-      )}
-    </div>
-  );
-}
-
 function PaySection({ s }: { s: SessionDTO }) {
   const payableLeft = s.orders.some((o) => isPayable(s, o));
   return (
@@ -148,7 +130,7 @@ function PaySection({ s }: { s: SessionDTO }) {
       {payableLeft ? (
         <>
           <p className="mt-3 text-sm text-muted-foreground">Bisa sekaligus membayar titipan teman, cukup satu bukti.</p>
-          <div className="glass fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
+          <div className="glass glass-bar fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
             <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
               <p className="text-sm text-muted-foreground">Sudah transfer?</p>
               <Link href={`/sesi/${s.id}/bayar`} className={cn(buttonVariants({ size: "lg" }), "rounded-full")}>

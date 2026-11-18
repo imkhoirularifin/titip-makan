@@ -154,7 +154,7 @@ export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: str
         </CardContent>
       </Card>
 
-      <div className="glass fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
+      <div className="glass glass-bar fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <div aria-live="polite">
             <p className="text-xs text-muted-foreground">Total yang ditransfer</p>

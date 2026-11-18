@@ -252,7 +252,7 @@ export function SessionForm({ initial, aiReady }: { initial: SessionFormInitial 
         </CardContent>
       </Card>
 
-      <div className="glass fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
+      <div className="glass glass-bar fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-2 px-4 py-3">
           <Link href={backHref} className={buttonVariants({ variant: "ghost" })}>
             Batal

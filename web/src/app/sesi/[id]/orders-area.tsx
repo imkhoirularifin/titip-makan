@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
+import { ChevronUpIcon } from "lucide-react";
 import { toast } from "sonner";
 import { deleteOrder, saveOrder } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -166,7 +167,9 @@ function OrderForm({
   );
   const [query, setQuery] = useState("");
   const [kategori, setKategori] = useState<string | null>(null);
-  const [sheet, setSheet] = useState(false);
+  // "preview" lists the picked items; "checkout" adds name and note before saving.
+  const [sheet, setSheet] = useState<null | "preview" | "checkout">(null);
+  const swipeFrom = useRef<number | null>(null);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
@@ -193,7 +196,7 @@ function OrderForm({
         return;
       }
       setError("");
-      setSheet(false);
+      setSheet(null);
       toast.success(editing ? `Titipan ${res.data} diperbarui.` : `Titipan ${res.data} tersimpan.`);
       if (!editing) {
         setQty({});
@@ -296,27 +299,55 @@ function OrderForm({
         </div>
       )}
 
-      <div className="glass fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
-          <div className="min-w-0" aria-live="polite">
-            <p className="text-xs text-muted-foreground">{itemCount ? `${itemCount} item dipilih` : "Belum ada menu dipilih"}</p>
-            <p className="tabular text-xl font-semibold text-primary">
-              {rp(subtotal)}
-              {pickedUnpriced && <span className="text-xs font-normal text-muted-foreground"> + tanpa harga</span>}
-            </p>
+      {/* Tap or swipe the bar up to preview the picked items without scrolling back through the menu. */}
+      <div
+        className="glass glass-bar fixed inset-x-0 bottom-0 z-40 border-x-0 border-b-0"
+        onTouchStart={(e) => (swipeFrom.current = e.touches[0].clientY)}
+        onTouchEnd={(e) => {
+          const from = swipeFrom.current;
+          swipeFrom.current = null;
+          if (from !== null && itemCount && from - e.changedTouches[0].clientY > 30) setSheet("preview");
+        }}
+      >
+        <div className="mx-auto max-w-3xl px-4 pt-1.5 pb-3">
+          <div aria-hidden className={cn("mx-auto h-1 w-10 rounded-full bg-foreground/25", !itemCount && "invisible")} />
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              disabled={!itemCount}
+              onClick={() => setSheet("preview")}
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default"
+            >
+              <span className="min-w-0" aria-live="polite">
+                <span className="block text-xs text-muted-foreground">{itemCount ? `${itemCount} item dipilih, ketuk untuk lihat` : "Belum ada menu dipilih"}</span>
+                <span className="tabular block text-xl font-semibold text-primary">
+                  {rp(subtotal)}
+                  {pickedUnpriced && <span className="text-xs font-normal text-muted-foreground"> + tanpa harga</span>}
+                </span>
+              </span>
+              {itemCount > 0 && <ChevronUpIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
+            </button>
+            <Button size="lg" className="rounded-full" disabled={!itemCount} onClick={() => setSheet("checkout")}>
+              {editing ? "Periksa perubahan" : "Lanjut"}
+            </Button>
           </div>
-          <Button size="lg" className="rounded-full" disabled={!itemCount} onClick={() => setSheet(true)}>
-            {editing ? "Periksa perubahan" : "Lanjut"}
-          </Button>
         </div>
       </div>
 
-      <Drawer open={sheet} onOpenChange={setSheet}>
+      <Drawer open={sheet !== null} onOpenChange={(open) => {
+          if (open) return;
+          setSheet(null);
+          setError("");
+        }}>
         <DrawerContent className="mx-auto max-w-3xl">
           <form onSubmit={save} noValidate className="flex min-h-0 flex-1 flex-col">
             <DrawerHeader className="text-left">
-              <DrawerTitle className="text-xl">{editing ? `Ubah titipan ${editing.nama}` : "Periksa titipan"}</DrawerTitle>
-              <DrawerDescription className="text-left">Cek pilihanmu, lalu simpan.</DrawerDescription>
+              <DrawerTitle className="text-xl">
+                {sheet === "preview" ? "Pesananmu" : editing ? `Ubah titipan ${editing.nama}` : "Periksa titipan"}
+              </DrawerTitle>
+              <DrawerDescription className="text-left">
+                {sheet === "preview" ? "Ubah jumlah di sini, lalu lanjut isi nama." : "Cek pilihanmu, lalu simpan."}
+              </DrawerDescription>
             </DrawerHeader>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
               {error && (
@@ -336,22 +367,33 @@ function OrderForm({
                 <span className="tabular font-semibold">{rp(subtotal)}</span>
               </div>
               {pickedUnpriced && <p className="mt-1 text-xs text-muted-foreground">Menu tanpa harga dihitung nanti, oleh admin atau dari struk saat bayar.</p>}
-              <div className="mt-4 grid grid-cols-1 gap-2">
-                <Label htmlFor="order-nama">
-                  Nama kamu <span className="font-normal text-muted-foreground">(wajib)</span>
-                </Label>
-                <Input id="order-nama" value={nama} onChange={(e) => setNama(e.target.value)} autoComplete="name" />
-              </div>
-              <div className="mt-3 grid grid-cols-1 gap-2">
-                <Label htmlFor="order-catatan">Catatan</Label>
-                <Input id="order-catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Contoh: pedas, tanpa bawang" autoComplete="off" />
-              </div>
+              {sheet === "checkout" && (
+                <>
+                <div className="mt-4 grid grid-cols-1 gap-2">
+                  <Label htmlFor="order-nama">
+                    Nama kamu <span className="font-normal text-muted-foreground">(wajib)</span>
+                  </Label>
+                  <Input id="order-nama" value={nama} onChange={(e) => setNama(e.target.value)} autoComplete="name" />
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-2">
+                  <Label htmlFor="order-catatan">Catatan</Label>
+                  <Input id="order-catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Contoh: pedas, tanpa bawang" autoComplete="off" />
+                </div>
+                </>
+              )}
             </div>
             <DrawerFooter className="border-t border-border pt-3">
-              <Button type="submit" size="lg" className="w-full rounded-full" disabled={pending || !picked.length}>
-                {pending ? "Menyimpan..." : editing ? "Simpan perubahan" : "Simpan titipan"}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setSheet(false)}>
+              {/* Separate keys: reusing one DOM button would let the "next" click submit the form. */}
+              {sheet === "preview" ? (
+                <Button key="next" type="button" size="lg" className="w-full rounded-full" disabled={!picked.length} onClick={() => setSheet("checkout")}>
+                  Lanjut isi nama
+                </Button>
+              ) : (
+                <Button key="save" type="submit" size="lg" className="w-full rounded-full" disabled={pending || !picked.length}>
+                  {pending ? "Menyimpan..." : editing ? "Simpan perubahan" : "Simpan titipan"}
+                </Button>
+              )}
+              <Button type="button" variant="ghost" onClick={() => { setSheet(null); setError(""); }}>
                 Tambah menu lagi
               </Button>
             </DrawerFooter>
