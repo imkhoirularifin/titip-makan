@@ -128,6 +128,7 @@ export function waText(s: SessionDTO, link: string, withFiles = false) {
   const closed = s.status === "tutup";
   L.push(`*Titip makan: ${s.nama}*`);
   if (s.tempat) L.push(s.tempat);
+  if (closed && s.ditutupPada) L.push(`Ditutup: ${when(s.ditutupPada)}`);
   L.push("");
   if (!s.orders.length) L.push("Belum ada titipan.");
   // A total that leaves out unpriced items would mislead the group, so amounts appear only once every price is known.
