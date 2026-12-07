@@ -129,6 +129,8 @@ export function waText(s: SessionDTO, link: string, withFiles = false) {
   L.push(`*Titip makan: ${s.nama}*`);
   if (s.tempat) L.push(s.tempat);
   if (closed && s.ditutupPada) L.push(`Ditutup: ${when(s.ditutupPada)}`);
+  // Once the session is closed the deadline no longer matters to anyone reading the recap.
+  if (!closed && s.batasPesan) L.push(`Batas pesan: ${when(s.batasPesan)}${isPastDeadline(s) ? " (sudah lewat)" : ""}`);
   L.push("");
   if (!s.orders.length) L.push("Belum ada titipan.");
   // A total that leaves out unpriced items would mislead the group, so amounts appear only once every price is known.
