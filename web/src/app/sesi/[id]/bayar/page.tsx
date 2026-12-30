@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Backdrop } from "@/components/backdrop";
+import { Page } from "@/components/page";
+import { BackLink, EmptyState, PageTitle } from "@/components/page-frame";
 import { buttonVariants } from "@/components/ui/button";
 import { getMyName } from "@/lib/auth";
 import { isPayable } from "@/lib/domain";
 import { getSession } from "@/lib/queries";
-import { PayDestination } from "../pay-destination";
 import { PayForm } from "./pay-form";
 
-export const metadata: Metadata = { title: "Kirim bukti pembayaran" };
+export const metadata: Metadata = { title: "Kirim bukti bayar" };
 
 export default async function PayPage(props: PageProps<"/sesi/[id]/bayar">) {
   const { id } = await props.params;
@@ -19,29 +19,34 @@ export default async function PayPage(props: PageProps<"/sesi/[id]/bayar">) {
 
   const blocked =
     s.status !== "tutup"
-      ? { title: "Belum bisa bayar", body: "Pembayaran dibuka setelah admin menutup sesi, supaya total dan pembagian ongkir sudah final." }
+      ? { title: "Belum bisa bayar", body: "Pembayaran dibuka setelah admin menutup sesi, supaya total dan ongkirnya sudah pasti." }
       : !s.orders.some((o) => isPayable(s, o))
-        ? { title: "Tidak ada yang perlu dibayar", body: "Semua titipan sudah lunas." }
+        ? { title: s.orders.length ? "Semua sudah lunas" : "Tidak ada tagihan", body: "Tidak ada titipan yang perlu dibayar lagi." }
         : null;
 
   return (
-    <>
-      <Backdrop photo="leafDrops" />
-      <Link href={back} className="mb-3 inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground">
-        Kembali ke {s.nama}
-      </Link>
-      <h1 className="mb-5 text-3xl font-semibold">Kirim bukti pembayaran</h1>
+    <Page
+      header={
+        <>
+          <BackLink href={back}>Kembali ke {s.nama}</BackLink>
+          <PageTitle sub={blocked ? undefined : "Pilih nama, transfer, lalu lampirkan buktinya."}>{blocked?.title ?? "Kirim bukti bayar"}</PageTitle>
+        </>
+      }
+    >
       {blocked ? (
-        <div className="rounded-2xl bg-card p-6">
-          <h2 className="text-xl font-semibold">{blocked.title}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{blocked.body}</p>
-          <Link href={back} className={buttonVariants({ variant: "outline", className: "mt-4" })}>
-            Kembali ke sesi
-          </Link>
-        </div>
+        <EmptyState
+          className="max-w-[44rem]"
+          action={
+            <Link href={back} className={buttonVariants({ variant: "outline" })}>
+              Kembali ke sesi
+            </Link>
+          }
+        >
+          {blocked.body}
+        </EmptyState>
       ) : (
-        <PayForm s={s} myName={myName} destination={<PayDestination s={s} />} />
+        <PayForm s={s} myName={myName} />
       )}
-    </>
+    </Page>
   );
 }

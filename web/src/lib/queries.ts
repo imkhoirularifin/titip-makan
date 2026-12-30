@@ -100,3 +100,6 @@ export async function sessionFileKeys(id: string) {
   const pays = await db.select({ key: schema.payments.buktiKey }).from(schema.payments).where(eq(schema.payments.sessionId, id));
   return [s?.menuFotoKey, s?.qrisKey, ...pays.map((p) => p.key)].filter((k): k is string => !!k);
 }
+
+/** The request's clock, passed to live countdowns. Call it only after session data has loaded. */
+export const serverNow = () => Date.now();

@@ -1,188 +1,218 @@
 "use client";
 
-import Link from "next/link";
+import { SendIcon } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { submitPayment } from "@/app/actions";
 import { ActionBar } from "@/components/action-bar";
+import { describe, Field, FieldError, MoneyInput, pointTo, Step } from "@/components/field";
 import { FilePick, type Uploaded } from "@/components/file-pick";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Money } from "@/components/money";
+import { Spinner } from "@/components/spinner";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { hasUnpriced, isPayable, orderTotal, rp, sameName, unpricedLines, type OrderDTO, type SessionDTO } from "@/lib/domain";
+import { PayDestination } from "../pay-destination";
+import { Line, Rule, TotalLine } from "../side-panels";
 
-export function PayForm({ s, myName, destination }: { s: SessionDTO; myName: string; destination: React.ReactNode }) {
+const example = new Intl.NumberFormat("id-ID");
+
+export function PayForm({ s, myName }: { s: SessionDTO; myName: string }) {
   const payable = s.orders.filter((o) => isPayable(s, o));
   const [picked, setPicked] = useState<string[]>(() => payable.filter((o) => sameName(o.nama, myName)).map((o) => o.id));
   const [jumlah, setJumlah] = useState<Record<string, string>>({});
   const [pembayar, setPembayar] = useState(myName);
   const [bukti, setBukti] = useState<Uploaded | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
-  const errorBox = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   const chosen = payable.filter((o) => picked.includes(o.id));
   // Orders with unpriced items get their own amount from the receipt, so a payer covering friends can split it fairly.
   const typedOrders = chosen.filter(hasUnpriced);
   const share = (o: OrderDTO) => (hasUnpriced(o) ? Number(jumlah[o.id]) || 0 : orderTotal(s, o));
   const total = chosen.reduce((t, o) => t + share(o), 0);
+  const clear = (key: string) => setErrors((old) => Object.fromEntries(Object.entries(old).filter(([k]) => k !== key)));
+
+  function showErrors(errs: Record<string, string>) {
+    setErrors(errs);
+    requestAnimationFrame(() => pointTo(form.current?.querySelector<HTMLElement>("[data-form-error], [aria-invalid=true]")));
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const errs: string[] = [];
-    if (uploading) errs.push("Tunggu file bukti selesai diunggah.");
-    if (!chosen.length) errs.push("Centang minimal satu titipan yang dibayar.");
+    if (pending) return;
+    const errs: Record<string, string> = {};
+    if (!chosen.length) errs.titipan = "Centang minimal satu nama yang kamu bayar.";
     for (const o of typedOrders) {
       const known = orderTotal(s, o);
-      if (!(share(o) > 0)) errs.push(`Isi jumlah bayar untuk ${o.nama} sesuai struk atau kemasan.`);
-      else if (share(o) < known) errs.push(`Jumlah untuk ${o.nama} tidak boleh kurang dari harga yang sudah diketahui (${rp(known)}).`);
+      if (!(share(o) > 0)) errs[o.id] = `Isi total untuk ${o.nama} sesuai struk atau kemasan.`;
+      else if (share(o) < known) errs[o.id] = `Terlalu kecil. Harga yang sudah diketahui ${rp(known)}.`;
     }
-    if (!pembayar.trim()) errs.push("Nama pembayar wajib diisi.");
-    if (!bukti) errs.push("Bukti pembayaran wajib dilampirkan (foto atau PDF).");
-    setErrors(errs);
-    if (errs.length) {
-      requestAnimationFrame(() => errorBox.current?.focus());
-      return;
-    }
+    if (!bukti) errs.bukti = uploading ? "Tunggu file bukti selesai diunggah." : "Lampirkan foto atau PDF bukti transfer dulu.";
+    if (!pembayar.trim()) errs.pembayar = "Isi nama yang membayar.";
+    if (Object.keys(errs).length || !bukti) return showErrors(errs);
+    setErrors({});
     start(async () => {
       const res = await submitPayment({
         sessionId: s.id,
         orderIds: chosen.map((o) => o.id),
         pembayar,
-        bukti: { key: bukti!.key, type: bukti!.type, name: bukti!.name },
+        bukti: { key: bukti.key, type: bukti.type, name: bukti.name },
         jumlah: Object.fromEntries(typedOrders.map((o) => [o.id, share(o)])),
       });
-      if (res && !res.ok) {
-        setErrors([res.error]);
-        requestAnimationFrame(() => errorBox.current?.focus());
-      }
+      if (res && !res.ok) showErrors({ form: res.error });
     });
   }
 
-  return (
-    <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-5">
-      {errors.length > 0 && (
-        <Alert variant="destructive" ref={errorBox} tabIndex={-1} className="outline-none">
-          <AlertTitle>Periksa lagi</AlertTitle>
-          <AlertDescription>
-            <ul className="list-disc pl-5">
-              {errors.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      )}
+  const send = (className: string) => (
+    <Button type="submit" className={className} disabled={pending || uploading} focusableWhenDisabled>
+      {pending ? <Spinner /> : <SendIcon aria-hidden />}
+      {pending ? "Mengirim…" : "Kirim bukti"}
+    </Button>
+  );
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Titipan yang kamu bayar</CardTitle>
-          <CardDescription>Titipanmu sudah tercentang. Centang titipan teman jika kamu membayarinya.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ul>
-            {payable.map((o) => (
-              <li key={o.id} className="border-b border-border">
-                <Label className="flex min-h-14 cursor-pointer items-center gap-3 py-2 font-normal">
+  return (
+    <form ref={form} onSubmit={submit} noValidate className="grid items-start gap-7 *:min-w-0 desk:grid-cols-[minmax(0,1fr)_minmax(18rem,21.5rem)] desk:gap-10">
+      <div>
+        {errors.form && (
+          <Alert variant="destructive" data-form-error tabIndex={-1} className="mb-5">
+            <AlertTitle>Bukti belum terkirim</AlertTitle>
+            {errors.form}
+          </Alert>
+        )}
+        <Step no={1} title="Bayar untuk siapa?" intro="Centang juga nama teman kalau kamu membayarinya.">
+          <ul className="mt-3 divide-y divide-border">
+            {payable.map((o, i) => (
+              <li key={o.id}>
+                <label
+                  data-shake
+                  className="-mx-2 grid min-h-[3.4rem] cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3.5 rounded-lg px-2 py-2 transition-colors hover:bg-mint"
+                >
                   <Checkbox
                     checked={picked.includes(o.id)}
-                    onCheckedChange={(on) => setPicked((p) => (on ? [...p, o.id] : p.filter((x) => x !== o.id)))}
-                    className="size-5"
+                    aria-invalid={i === 0 && errors.titipan ? true : undefined}
+                    aria-describedby={errors.titipan ? "titipan-error" : undefined}
+                    onCheckedChange={(on) => {
+                      clear("titipan");
+                      setPicked((p) => (on ? [...p, o.id] : p.filter((x) => x !== o.id)));
+                    }}
                   />
-                  <span className="min-w-0 flex-1 break-words">
-                    {o.nama}
+                  <span className="min-w-0">
+                    <strong>{o.nama}</strong>
+                    {sameName(o.nama, myName) && " (kamu)"}
+                    <span className="block text-sm text-muted-foreground">{o.items.map((it) => it.nama).join(", ")}</span>
                   </span>
-                  <span className="tabular text-right">
-                    {rp(orderTotal(s, o))}
-                    {hasUnpriced(o) && <span className="block text-xs text-muted-foreground">+ menu tanpa harga</span>}
+                  <span className="text-right">
+                    <span className="tabular">{rp(orderTotal(s, o))}</span>
+                    {hasUnpriced(o) && <span className="block text-sm text-muted-foreground">+ tanpa harga</span>}
                   </span>
-                </Label>
+                </label>
               </li>
             ))}
           </ul>
+          <FieldError id="titipan-error">{errors.titipan}</FieldError>
+          {typedOrders.map((o) => {
+            const known = orderTotal(s, o);
+            const id = `jumlah-${o.id}`;
+            return (
+              <Field
+                key={o.id}
+                id={id}
+                className="animate-enter"
+                label={`Total untuk ${o.nama}`}
+                error={errors[o.id]}
+                hint={
+                  <>
+                    {unpricedLines([o])
+                      .map((l) => `${l.qty}× ${l.nama}`)
+                      .join(", ")}{" "}
+                    belum ada harganya. Lihat struk atau kemasan, lalu isi total untuk {o.nama}
+                    {known > 0 && ` (paling sedikit ${rp(known)})`}.
+                  </>
+                }
+              >
+                <MoneyInput
+                  id={id}
+                  placeholder={`Contoh: ${example.format(known + 3000)}…`}
+                  value={jumlah[o.id] ?? ""}
+                  onValueChange={(v) => {
+                    clear(o.id);
+                    setJumlah((j) => ({ ...j, [o.id]: v }));
+                  }}
+                  {...describe(id, { hint: true, error: errors[o.id] })}
+                />
+              </Field>
+            );
+          })}
+        </Step>
 
-          {typedOrders.length > 0 && (
-            <div className="mt-4 grid grid-cols-1 gap-3">
-              <div>
-                <p className="text-base font-semibold">Jumlah bayar per titipan</p>
-                <p className="text-sm text-muted-foreground">
-                  Ada menu tanpa harga. Isi jumlah tiap orang sesuai struk atau kemasan, tidak perlu harga per menu.
-                </p>
-              </div>
-              {typedOrders.map((o) => {
-                const lines = unpricedLines([o]);
-                const known = orderTotal(s, o);
-                return (
-                  <div key={o.id} className="grid grid-cols-1 gap-1.5">
-                    <Label htmlFor={`jumlah-${o.id}`}>{o.nama}</Label>
-                    <Input
-                      id={`jumlah-${o.id}`}
-                      inputMode="numeric"
-                      placeholder="Jumlah dalam rupiah"
-                      className="tabular"
-                      value={jumlah[o.id] ?? ""}
-                      onChange={(e) => setJumlah((j) => ({ ...j, [o.id]: e.target.value.replace(/[^\d]/g, "") }))}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Tanpa harga: {lines.map((l) => `${l.qty}x ${l.nama}`).join(", ")}
-                      {known > 0 && `. Sudah diketahui ${rp(known)}.`}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Transfer ke</CardTitle>
-        </CardHeader>
-        <CardContent>{destination}</CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Bukti</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4">
-          <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor="pembayar">
-              Nama pembayar <span className="font-normal text-muted-foreground">(wajib)</span>
-            </Label>
-            <Input id="pembayar" value={pembayar} onChange={(e) => setPembayar(e.target.value)} autoComplete="name" />
+        <Step no={2} title="Transfer ke sini">
+          <div className="mt-3.5">
+            <PayDestination s={s} />
           </div>
+        </Step>
+
+        <Step no={3} title="Lampirkan bukti">
           <FilePick
+            id="bukti"
             kind="bukti"
-            label="Foto atau file bukti"
-            hint="Tangkapan layar transfer, foto struk, atau PDF (maksimal 5 MB)."
+            label="Foto atau PDF bukti transfer"
+            hint="Tangkapan layar transfer, foto struk, atau PDF. Paling besar 5 MB."
             accept="image/*,application/pdf"
             value={bukti}
-            onChange={setBukti}
+            onChange={(f) => {
+              clear("bukti");
+              setBukti(f);
+            }}
             onBusyChange={setUploading}
+            error={errors.bukti}
           />
-        </CardContent>
-      </Card>
+          <Field id="pembayar" label="Nama yang membayar" error={errors.pembayar}>
+            <Input
+              id="pembayar"
+              name="pembayar"
+              autoComplete="name"
+              maxLength={60}
+              value={pembayar}
+              onChange={(e) => {
+                clear("pembayar");
+                setPembayar(e.target.value);
+              }}
+              {...describe("pembayar", { error: errors.pembayar })}
+            />
+          </Field>
+        </Step>
+      </div>
+
+      <aside aria-label="Rincian transfer" className="sticky top-4 hidden desk:block">
+        <div className="surface p-[1.1rem]">
+          <h2 className="mb-2.5 text-[1.15rem]">Yang ditransfer</h2>
+          {chosen.length ? (
+            chosen.map((o) => (
+              <Line key={o.id} label={o.nama} className="animate-enter">
+                {share(o) ? rp(share(o)) : "isi totalnya"}
+              </Line>
+            ))
+          ) : (
+            <p className="text-muted-foreground">Centang minimal satu nama.</p>
+          )}
+          <Rule />
+          <TotalLine>
+            <Money value={total} />
+          </TotalLine>
+          {send("mt-[1.1rem] w-full")}
+        </div>
+      </aside>
 
       <ActionBar>
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
-          <div aria-live="polite">
-            <p className="text-xs text-muted-foreground">Total yang ditransfer</p>
-            <p className="tabular text-2xl font-semibold text-primary">{rp(total)}</p>
-          </div>
-          <div className="flex gap-2">
-            <Link href={`/sesi/${s.id}`} className={buttonVariants({ variant: "ghost" })}>
-              Batal
-            </Link>
-            <Button type="submit" size="lg" className="rounded-full" disabled={pending || uploading}>
-              {pending ? "Mengirim..." : "Kirim bukti"}
-            </Button>
-          </div>
-        </div>
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block text-sm">Yang ditransfer</span>
+          <Money value={total} className="text-[1.2rem] font-bold" />
+        </span>
+        {send("")}
       </ActionBar>
     </form>
   );

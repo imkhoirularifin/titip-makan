@@ -1,5 +1,5 @@
 import { PageSkeleton } from "@/components/page-skeleton";
 
 export default function Loading() {
-  return <PageSkeleton label="Memuat halaman..." />;
+  return <PageSkeleton label="Memuat halaman…" />;
 }

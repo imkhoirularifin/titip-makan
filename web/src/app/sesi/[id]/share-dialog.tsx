@@ -1,10 +1,13 @@
 "use client";
 
+import { ExternalLinkIcon, PaperclipIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { copyText } from "@/components/copy-button";
+import { CopyButton } from "@/components/copy-button";
+import { WhatsAppIcon } from "@/components/icons";
+import { Spinner } from "@/components/spinner";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { waText, type SessionDTO } from "@/lib/domain";
@@ -126,42 +129,46 @@ export function ShareDialog({ s }: { s: SessionDTO }) {
         }
       }}
     >
-      <DialogTrigger render={<Button variant="outline" />}>Kirim ke WhatsApp</DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogTrigger render={<Button variant="outline" size="icon-lg" className="tip" aria-label="Kirim ke WhatsApp" />}>
+        <WhatsAppIcon />
+      </DialogTrigger>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Kirim ke WhatsApp</DialogTitle>
-          <DialogDescription>Rekap titipan dan status bayar. Link di akhir pesan membuka halaman ini, termasuk foto bukti.</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-1 gap-2">
-          <Label htmlFor="wa-text">Pratinjau pesan</Label>
-          <Textarea id="wa-text" readOnly value={text} className="field-sizing-fixed h-[min(40dvh,22rem)] min-h-40 resize-none overflow-y-auto text-xs" />
+        <DialogBody>
+          <DialogDescription>Rekap titipan dan status bayar. Link di akhir pesan membuka halaman ini, termasuk foto bukti.</DialogDescription>
+          <Label htmlFor="wa-text" className="mt-4 mb-1.5 block">
+            Isi pesan
+          </Label>
+          <Textarea id="wa-text" readOnly value={text} className="h-[min(38dvh,20rem)] resize-none bg-mint" />
           {fileCount > 0 && (
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-2 text-sm text-muted-foreground">
               Link WhatsApp hanya membawa teks.{" "}
               {filesOk
-                ? `Pakai "Bagikan dengan lampiran" untuk ikut mengirim ${fileCount} file (QRIS dan bukti).${
+                ? `Pakai “Bagikan dengan lampiran” untuk ikut mengirim ${fileCount} file (QRIS dan bukti).${
                     batches && batches.length > 1 ? ` File dikirim dalam ${batches.length} bagian karena batas browser; tekan tombolnya sekali per bagian.` : ""
                   }`
                 : "Browser ini tidak bisa melampirkan file; gambar bukti bisa dibuka lewat link di pesan."}
             </p>
           )}
-        </div>
+        </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => copyText(text)}>
-            Salin teks
-          </Button>
+          <CopyButton text={text} label="Salin teks" />
           {fileCount > 0 && filesOk && (
-            <Button variant="outline" onClick={prepError ? prepareFiles : shareWithFiles} disabled={!batches && !prepError}>
+            <Button variant="outline" onClick={prepError ? prepareFiles : shareWithFiles} disabled={!batches && !prepError} focusableWhenDisabled>
+              {!batches && !prepError ? <Spinner /> : <PaperclipIcon aria-hidden />}
               {prepError
                 ? "Gagal memuat file, coba lagi"
                 : !batches
-                  ? "Menyiapkan file..."
+                  ? "Menyiapkan file…"
                   : batches.length > 1
                     ? `Bagikan lampiran ${(next < batches.length ? next : 0) + 1}/${batches.length}`
                     : "Bagikan dengan lampiran"}
             </Button>
           )}
           <a className={buttonVariants()} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener">
+            <ExternalLinkIcon aria-hidden />
             Buka WhatsApp
           </a>
         </DialogFooter>

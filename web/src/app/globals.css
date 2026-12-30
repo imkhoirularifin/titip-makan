@@ -4,15 +4,62 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@theme {
+  /* Body text is 1rem; the "small" size never drops below 0.9rem so older eyes can read it. */
+  --text-sm: 0.9rem;
+  --text-sm--line-height: 1.45;
+  /* The width where side panels appear and the bottom bar goes away. */
+  --breakpoint-desk: 60rem;
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --animate-enter: enter-up 0.28s var(--ease-soft) backwards;
+  --animate-bar: bar-up 0.32s var(--ease-soft);
+  --animate-print: print 1.15s cubic-bezier(0.3, 0.1, 0.4, 1);
+  --animate-stamp: stamp 0.3s 1.15s cubic-bezier(0.5, 0, 0.7, 1) backwards;
+
+  @keyframes enter-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes bar-up {
+    from {
+      transform: translateY(110%);
+    }
+  }
+  @keyframes print {
+    0% {
+      transform: translateY(-100%);
+    }
+    30%,
+    38% {
+      transform: translateY(-68%);
+    }
+    66%,
+    74% {
+      transform: translateY(-30%);
+    }
+  }
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      transform: scale(2.3);
+    }
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-body);
-  --font-heading: var(--font-display);
+  --font-heading: var(--font-body);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-line: var(--line);
   --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -21,104 +68,259 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --color-ok: var(--ok);
-  --color-ok-foreground: var(--ok-foreground);
-  --color-warn: var(--warn);
-  --color-warn-foreground: var(--warn-foreground);
-  --color-bad: var(--bad);
-  --color-bad-foreground: var(--bad-foreground);
-  --color-idle: var(--idle);
-  --color-idle-foreground: var(--idle-foreground);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --color-mint: var(--mint);
+  --color-mint-deep: var(--mint-deep);
+  --color-title: var(--title);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: 0.9rem;
+  --radius-2xl: 1.3rem;
+  --radius-3xl: 1.75rem;
 }
 
 /*
- * Dark forest palette taken from the owner's references (see DESIGN.md).
- * One accent: the pale sage of --primary, reserved for the main action and money totals.
+ * Light mint palette chosen by the owner (see DESIGN.md).
+ * Yellow (--primary) is for the one main action on a screen; green (--brand) for selected states and secondary emphasis.
  */
 :root {
-  color-scheme: dark;
-  --background: #0c1611;
-  --foreground: #edf2ea;
-  --card: #142219;
-  --card-foreground: #edf2ea;
-  --popover: #17271d;
-  --popover-foreground: #edf2ea;
-  --primary: #b9d6a2;
-  --primary-foreground: #12241a;
-  --secondary: #1e3125;
-  --secondary-foreground: #e3ecdf;
-  --muted: #1b2b21;
-  --muted-foreground: #a9b9a7;
-  --accent: #223729;
-  --accent-foreground: #edf2ea;
-  --destructive: #ff9a8c;
-  --border: rgb(237 242 234 / 0.12);
-  --input: rgb(237 242 234 / 0.18);
-  --ring: #d8ecc8;
-  --ok: #1f3a2a;
-  --ok-foreground: #bfe6c6;
-  --warn: #3a3014;
-  --warn-foreground: #f2d07a;
-  --bad: #3d1e1a;
-  --bad-foreground: #ffaa9e;
-  --idle: #233128;
-  --idle-foreground: #c9d4c6;
-  --radius: 0.75rem;
+  color-scheme: light;
+  --background: #f4f6f3;
+  --foreground: #272f32;
+  --card: #fdfdfb;
+  --card-foreground: #272f32;
+  --popover: #fdfdfb;
+  --popover-foreground: #272f32;
+  --primary: #ffa425;
+  --primary-hover: #ffb650;
+  --primary-foreground: #272f32;
+  --secondary: #1f6e68;
+  --secondary-foreground: #ffffff;
+  --brand: #1f6e68;
+  --brand-deep: #17554f;
+  --title: #17403c;
+  --mint: #eaf6f4;
+  --mint-deep: #cde8e1;
+  --muted: #eaf6f4;
+  --muted-foreground: #5c6468;
+  --accent: #eaf6f4;
+  --accent-foreground: #272f32;
+  --destructive: #a8201a;
+  --destructive-soft: #fbeae8;
+  --border: #e4e7e3;
+  --line: #c3cdc9;
+  --input: #75837e;
+  --ring: #272f32;
+  --radius: 0.6rem;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
+    @apply border-border;
   }
   html {
     @apply font-sans;
+    scroll-padding: 8.5rem 0 8rem;
+  }
+  body {
+    @apply bg-background text-foreground;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: rgb(31 110 104 / 0.16);
   }
   h1,
   h2,
   h3 {
-    @apply font-heading;
-    letter-spacing: -0.01em;
+    font-weight: 700;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button,
+  a,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+    border-radius: 0.3rem;
+  }
+  main:focus {
+    outline: none;
   }
 }
 
 @layer components {
-  /* Frosted glass is limited to two surfaces (page hero panel, sticky action bar), per DESIGN.md. */
-  .glass {
-    background: rgb(24 40 30 / 0.58);
-    border: 1px solid rgb(237 242 234 / 0.16);
-    backdrop-filter: blur(18px) saturate(120%);
-    -webkit-backdrop-filter: blur(18px) saturate(120%);
-  }
-  @supports not (backdrop-filter: blur(1px)) {
-    .glass {
-      background: rgb(20 34 25 / 0.96);
-    }
-  }
-  /* The sticky action bar sits over menu text, so it needs a near-solid fill to keep its own text legible. */
-  .glass-bar {
-    background: rgb(16 28 21 / 0.94);
-  }
-
-  /* Receipt rule: the dashed line that separates order lines from totals, like a shop receipt. */
-  .receipt-rule {
-    border-top: 1px dashed rgb(237 242 234 / 0.24);
-  }
-
   .tabular {
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 66rem;
+    margin-inline: auto;
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+
+  /* Cards and page background are close in colour, so every surface gets a hairline border. */
+  .surface {
+    border: 1px solid var(--border);
+    border-radius: 0.9rem;
+    background: var(--card);
+  }
+
+  /* Icon-only buttons show their aria-label on hover or keyboard focus. */
+  .tip {
+    position: relative;
+  }
+  .tip::after {
+    content: attr(aria-label);
+    position: absolute;
+    left: 0;
+    top: calc(100% + 0.45rem);
+    z-index: 6;
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.45rem;
+    background: var(--foreground);
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+    transition:
+      opacity 0.15s,
+      transform 0.15s var(--ease-soft),
+      visibility 0.15s;
+  }
+  .tip:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+  @media (hover: hover) {
+    .tip:hover::after {
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+    }
+  }
+  /* Only one tooltip at a time when one button is focused and another hovered. */
+  .tip-group:has(.tip:focus-visible) .tip:not(:focus-visible)::after {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  /* The sticky search bar fades the list out below it instead of cutting it off. */
+  .sticky-tools {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--background);
+    box-shadow: 0 -0.5rem 0 var(--background);
+  }
+  .sticky-tools::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 0.7rem;
+    background: linear-gradient(var(--background), transparent);
+    pointer-events: none;
+  }
+  /* Short landscape screens keep only the category row pinned. */
+  @media (max-height: 480px) {
+    .sticky-tools:has([role="group"]) {
+      top: -3.9rem;
+    }
+  }
+
+  /* A row that was just saved glows, then settles. */
+  .just-saved {
+    position: relative;
+    isolation: isolate;
+    animation: enter-up 0.35s var(--ease-soft);
+  }
+  .just-saved::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #ffe9c7;
+    opacity: 0;
+    animation: glow 2.4s ease-out;
+  }
+
+  /* Torn receipt edge, used only on the paid receipt. */
+  .receipt-paper {
+    --teeth: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 22px 100%;
+    -webkit-mask: var(--teeth);
+    mask: var(--teeth);
+  }
+
+  .check-draw path {
+    stroke-dasharray: 24;
+    animation: draw 0.35s 0.05s var(--ease-soft) backwards;
+  }
+}
+
+@keyframes glow {
+  0%,
+  45% {
+    opacity: 1;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+@keyframes roll {
+  from {
+    opacity: 0;
+    transform: translateY(var(--roll-from, 100%));
+  }
+}
+
+/* The bottom bar is fixed, so the page end and the toasts make room for it. */
+@media (width < 60rem) {
+  body[data-bar] .site-footer {
+    padding-bottom: 7.5rem;
+  }
+  body[data-bar] [data-sonner-toaster] {
+    --offset-bottom: 6.5rem !important;
+    --mobile-offset-bottom: 6.5rem !important;
+  }
+}
+
+/* A phone dialog sits on the bottom edge, so toasts move to the top instead of covering its buttons. */
+@media (width < 40rem) {
+  body:has([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) [data-sonner-toaster] {
+    top: 6.5rem;
+    bottom: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

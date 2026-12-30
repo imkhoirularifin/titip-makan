@@ -1,75 +1,72 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/app/actions";
+import { FieldError } from "@/components/field";
+import { Spinner } from "@/components/spinner";
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
-  AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 type Props = {
-  trigger: React.ReactNode;
-  triggerVariant?: React.ComponentProps<typeof Button>["variant"];
-  triggerSize?: React.ComponentProps<typeof Button>["size"];
-  triggerClassName?: string;
+  /** The button that opens the question, without its handler. */
+  trigger: React.ReactElement;
+  icon: React.ReactNode;
   title: string;
   description: string;
   confirmLabel: string;
   destructive?: boolean;
-  inputLabel?: string;
   successMessage?: string;
-  onConfirm: (value: string) => Promise<ActionResult<unknown> | undefined | void>;
+  onConfirm: () => Promise<ActionResult<unknown> | undefined | void>;
 };
 
 export function ConfirmButton(p: Props) {
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const inputId = useId();
 
   function confirm() {
+    setError("");
     start(async () => {
-      const res = await p.onConfirm(value.trim());
+      const res = await p.onConfirm();
       if (res && !res.ok) {
-        toast.error(res.error);
+        setError(res.error);
         return;
       }
       setOpen(false);
-      setValue("");
       if (p.successMessage) toast.success(p.successMessage);
     });
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={<Button variant={p.triggerVariant ?? "outline"} size={p.triggerSize} className={p.triggerClassName} />}>
-        {p.trigger}
-      </AlertDialogTrigger>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setError("");
+      }}
+    >
+      <AlertDialogTrigger render={p.trigger} />
       <AlertDialogContent>
-        <AlertDialogHeader>
+        <AlertDialogBody>
           <AlertDialogTitle>{p.title}</AlertDialogTitle>
           <AlertDialogDescription>{p.description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        {p.inputLabel && (
-          <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor={inputId}>{p.inputLabel}</Label>
-            <Input id={inputId} value={value} onChange={(e) => setValue(e.target.value)} autoComplete="off" />
-          </div>
-        )}
+          <FieldError>{error}</FieldError>
+        </AlertDialogBody>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Batal</AlertDialogCancel>
-          <Button variant={p.destructive ? "destructive" : "default"} onClick={confirm} disabled={pending}>
-            {pending ? "Memproses..." : p.confirmLabel}
+          <AlertDialogCancel disabled={pending}>Tidak jadi</AlertDialogCancel>
+          <Button variant={p.destructive ? "destructive-solid" : "secondary"} onClick={confirm} disabled={pending} focusableWhenDisabled>
+            {pending ? <Spinner /> : p.icon}
+            {pending ? "Memproses…" : p.confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

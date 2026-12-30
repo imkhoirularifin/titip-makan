@@ -154,3 +154,30 @@ export function waText(s: SessionDTO, link: string, withFiles = false) {
   L.push("", `Detail dan bukti: ${link}`);
   return L.join("\n");
 }
+
+const clockFmt = new Intl.DateTimeFormat("id-ID", { timeStyle: "short", timeZone: "Asia/Jakarta" });
+const dayFmt = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jakarta" });
+export const clock = (iso: string) => clockFmt.format(new Date(iso));
+export const day = (iso: string | null) => (iso ? dayFmt.format(new Date(iso)) : "-");
+export const itemCount = (o: OrderDTO) => o.items.reduce((n, i) => n + i.qty, 0);
+
+/** The countdown's parts, e.g. [["00","jam"],["41","menit"],["07","detik"]]; days only appear when there are any. */
+export function countdown(ms: number): [value: string, unit: string][] {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const days = Math.floor(total / 86400);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return [
+    ...(days ? [[String(days), "hari"] as [string, string]] : []),
+    [two(Math.floor(total / 3600) % 24), "jam"],
+    [two(Math.floor(total / 60) % 60), "menit"],
+    [two(total % 60), "detik"],
+  ];
+}
+
+/** "42 menit lagi", "2 jam 5 menit lagi", "3 hari lagi". */
+export function timeLeft(ms: number) {
+  const m = Math.max(0, Math.ceil(ms / 60000));
+  if (m < 60) return `${m} menit lagi`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h} jam ${m % 60 ? `${m % 60} menit ` : ""}lagi` : `${Math.round(h / 24)} hari lagi`;
+}

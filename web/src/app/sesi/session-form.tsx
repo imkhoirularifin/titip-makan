@@ -1,15 +1,16 @@
 "use client";
 
+import { CheckIcon, PlusIcon, ScanTextIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { readMenuAction, saveSession, type SessionInput } from "@/app/actions";
-import { ActionBar } from "@/components/action-bar";
+import { describe, Field, FieldError, MoneyInput, pointTo, Step } from "@/components/field";
 import { FilePick, type Uploaded } from "@/components/file-pick";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Spinner } from "@/components/spinner";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +31,6 @@ export type SessionFormInitial = {
 
 let rowSeq = 0;
 const newRow = (r: Partial<Row> = {}): Row => ({ rowId: `r${++rowSeq}`, id: null, nama: "", harga: "", kategori: "", ...r });
-const digits = (v: string) => v.replace(/[^\d]/g, "");
 const toLocalInput = (iso: string | null) => {
   if (!iso) return "";
   const d = new Date(iso);
@@ -59,19 +59,56 @@ export function SessionForm({ initial, aiReady }: { initial: SessionFormInitial 
   const [reading, startReading] = useTransition();
   const [saving, startSaving] = useTransition();
   const [readNote, setReadNote] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
-  const errorBox = useRef<HTMLDivElement>(null);
+  // Field id to message; "form" is for problems reported by the server.
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  // True right after a reading, so the new rows appear one after another.
+  const [fresh, setFresh] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
 
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const clear = (...keys: string[]) => setErrors((old) => Object.fromEntries(Object.entries(old).filter(([k]) => !keys.includes(k))));
+  const put = (k: keyof typeof f, v: string) => {
+    // Bank, number and name are checked together, so typing in one clears the message on all three.
+    clear(k, ...(k === "bank" || k === "nomor" || k === "atasNama" ? ["bank", "nomor", "atasNama", "qris"] : []));
+    setF((p) => ({ ...p, [k]: v }));
+  };
+  const bind = (k: keyof typeof f, hint = false) => ({
+    id: k,
+    name: k,
+    value: f[k],
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => put(k, e.target.value),
+    ...describe(k, { hint, error: errors[k] }),
+  });
   const busy = (b: boolean) => setUploading((n) => n + (b ? 1 : -1));
-  const updateRow = (rowId: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)));
+  const updateRow = (rowId: string, patch: Partial<Row>) => {
+    clear("menu", rowId);
+    setRows((rs) => rs.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)));
+  };
+
+  function removeRow(r: Row, i: number) {
+    clear("menu", r.rowId);
+    setRows((rs) => rs.filter((x) => x.rowId !== r.rowId));
+    toast(`${r.nama || `Menu ${i + 1}`} dihapus.`, { action: { label: "Urungkan", onClick: () => setRows((rs) => rs.toSpliced(i, 0, r)) } });
+  }
+
+  function addRow() {
+    clear("menu");
+    setFresh(false);
+    const row = newRow({ kategori: rows.at(-1)?.kategori ?? "" });
+    setRows((rs) => [...rs, row]);
+    requestAnimationFrame(() => document.getElementById(`${row.rowId}-nama`)?.focus());
+  }
+
+  function showErrors(errs: Record<string, string>) {
+    setErrors(errs);
+    requestAnimationFrame(() => pointTo(form.current?.querySelector<HTMLElement>("[data-form-error], [aria-invalid=true]")));
+  }
 
   function readMenu() {
     if (!menuText.trim() && !menuFoto) {
       setReadNote({ tone: "warn", text: "Kirim foto menu atau tempel teks menu dulu." });
       return;
     }
-    if (rows.length && !confirm(`Ganti ${rows.length} item di daftar sekarang dengan hasil bacaan baru?`)) return;
+    if (rows.length && !confirm(`Ganti ${rows.length} menu di daftar sekarang dengan hasil bacaan baru?`)) return;
     startReading(async () => {
       setReadNote(null);
       const res = await readMenuAction({ text: menuText, menuFotoKey: menuFoto?.key ?? null });
@@ -80,34 +117,37 @@ export function SessionForm({ initial, aiReady }: { initial: SessionFormInitial 
         return;
       }
       const { items, source, note } = res.data;
+      if (items.length) {
+        setErrors({});
+        setFresh(true);
+      }
       if (items.length) setRows(items.map((i) => newRow({ nama: i.nama, harga: i.harga ? String(i.harga) : "", kategori: i.kategori })));
       const unpriced = items.filter((i) => !i.harga).length;
       const summary = items.length
-        ? `${items.length} item terbaca${source === "ai" ? " oleh AI" : ""}${unpriced ? `, ${unpriced} tanpa harga` : ""}. Periksa nama, harga, dan kategori di bawah.`
-        : "Tidak ada item yang terbaca.";
+        ? `${items.length} menu terbaca${source === "ai" ? " oleh AI" : ""}${unpriced ? `, ${unpriced} tanpa harga` : ""}. Periksa nama, jenis, dan harganya di bawah.`
+        : "Tidak ada menu yang terbaca.";
       setReadNote({ tone: note || !items.length ? "warn" : "info", text: [note, summary].filter(Boolean).join(" ") });
     });
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const errs: string[] = [];
-    if (uploading) errs.push("Tunggu file selesai diunggah.");
-    if (!f.nama.trim()) errs.push("Nama sesi wajib diisi.");
-    if (!rows.length) errs.push("Daftar menu masih kosong. Baca menu atau tambah item manual.");
+    if (saving) return;
+    const errs: Record<string, string> = {};
+    if (!f.nama.trim()) errs.nama = "Beri nama sesi supaya teman tahu ini pesanan apa.";
+    if (f.batasPesan && !initial && new Date(f.batasPesan).getTime() < Date.now()) errs.batasPesan = "Batas pesan sudah lewat. Pilih waktu yang akan datang atau kosongkan.";
+    if (!rows.length) errs.menu = "Daftar menu masih kosong. Baca menu atau tambah satu per satu.";
     rows.forEach((r, i) => {
-      if (!r.nama.trim()) errs.push(`Item ${i + 1}: nama kosong.`);
-      if (r.harga && !(Number(digits(r.harga)) > 0)) errs.push(`Item ${i + 1}: harga harus angka lebih dari 0, atau kosongkan.`);
+      if (!r.nama.trim()) {
+        errs[r.rowId] = "Nama menu kosong.";
+        errs.menu ??= `Menu ${i + 1} belum ada namanya. Isi namanya atau hapus barisnya.`;
+      }
     });
-    const rekFilled = [f.bank, f.nomor, f.atasNama].filter((v) => v.trim()).length;
-    if (rekFilled > 0 && rekFilled < 3) errs.push("Rekening belum lengkap: isi bank, nomor, dan atas nama, atau kosongkan ketiganya.");
-    if (!qris && rekFilled < 3) errs.push("Isi tujuan pembayaran: unggah QRIS atau lengkapi rekening.");
-    if (f.batasPesan && !initial && new Date(f.batasPesan).getTime() < Date.now()) errs.push("Batas pesan sudah lewat. Pilih waktu yang akan datang atau kosongkan.");
-    setErrors(errs);
-    if (errs.length) {
-      requestAnimationFrame(() => errorBox.current?.focus());
-      return;
-    }
+    const rek = ["bank", "nomor", "atasNama"] as const;
+    const missing = rek.filter((k) => !f[k].trim());
+    if (missing.length === 3 && !qris) errs.qris = uploading ? "Tunggu gambar QRIS selesai diunggah." : "Unggah QRIS atau lengkapi rekening di bawah.";
+    else if (missing.length > 0 && missing.length < 3) missing.forEach((k) => (errs[k] = "Lengkapi rekening, atau kosongkan ketiganya."));
+    if (Object.keys(errs).length) return showErrors(errs);
 
     const input: SessionInput = {
       id: initial?.id ?? null,
@@ -118,164 +158,168 @@ export function SessionForm({ initial, aiReady }: { initial: SessionFormInitial 
       menuFotoKey: menuFoto?.key ?? null,
       qrisKey: qris?.key ?? null,
       rekening: { bank: f.bank, nomor: f.nomor, atasNama: f.atasNama },
-      biayaLain: Number(digits(f.biayaLain)) || 0,
-      menu: rows.map((r) => ({ id: r.id, nama: r.nama, harga: r.harga ? Number(digits(r.harga)) : null, kategori: r.kategori })),
+      biayaLain: Number(f.biayaLain) || 0,
+      menu: rows.map((r) => ({ id: r.id, nama: r.nama, harga: r.harga ? Number(r.harga) : null, kategori: r.kategori })),
     };
     startSaving(async () => {
       const res = await saveSession(input);
-      if (res && !res.ok) {
-        setErrors([res.error]);
-        requestAnimationFrame(() => errorBox.current?.focus());
-      }
+      if (res && !res.ok) showErrors({ form: res.error });
     });
   }
 
   const backHref = initial ? `/sesi/${initial.id}` : "/";
 
   return (
-    <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-5">
-      {errors.length > 0 && (
-        <Alert variant="destructive" ref={errorBox} tabIndex={-1} className="outline-none">
-          <AlertTitle>Periksa lagi</AlertTitle>
-          <AlertDescription>
-            <ul className="list-disc pl-5">
-              {errors.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          </AlertDescription>
+    <form ref={form} onSubmit={submit} noValidate className="max-w-[44rem]">
+      {errors.form && (
+        <Alert variant="destructive" data-form-error tabIndex={-1} className="mb-5">
+          <AlertTitle>Sesi belum tersimpan</AlertTitle>
+          {errors.form}
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Info sesi</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4">
-          <Field id="nama" label="Nama sesi" required>
-            <Input id="nama" value={f.nama} onChange={set("nama")} placeholder="Contoh: Makan siang Jumat" autoComplete="off" />
-          </Field>
-          <Field id="tempat" label="Tempat / warung">
-            <Input id="tempat" value={f.tempat} onChange={set("tempat")} autoComplete="off" />
-          </Field>
-          <Field id="deskripsi" label="Deskripsi">
-            <Textarea id="deskripsi" value={f.deskripsi} onChange={set("deskripsi")} rows={2} />
-          </Field>
-          <Field id="batas" label="Batas pesan" hint="Opsional. Setelah lewat, titipan baru ditolak walau sesi belum ditutup.">
-            <Input id="batas" type="datetime-local" value={f.batasPesan} onChange={set("batasPesan")} className="[color-scheme:dark]" />
-          </Field>
-        </CardContent>
-      </Card>
+      <Step no={1} title="Mau pesan di mana?">
+        <Field id="nama" label="Nama sesi" error={errors.nama}>
+          <Input {...bind("nama")} placeholder="Contoh: Makan siang Jumat…" autoComplete="off" />
+        </Field>
+        <Field id="tempat" label="Tempat atau warung" optional>
+          <Input {...bind("tempat")} autoComplete="off" />
+        </Field>
+        <Field id="deskripsi" label="Pesan untuk penitip" optional>
+          <Textarea {...bind("deskripsi")} rows={2} placeholder="Contoh: sambal dipisah…" />
+        </Field>
+        <Field id="batasPesan" label="Batas pesan" optional hint="Lewat dari waktu ini, titipan baru tidak diterima." error={errors.batasPesan}>
+          <Input {...bind("batasPesan", true)} type="datetime-local" />
+        </Field>
+      </Step>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Menu</CardTitle>
-          <CardDescription>
-            Kirim foto atau tempel teks menu, lalu {aiReady ? "AI membacanya menjadi daftar" : "baca menjadi daftar"}. Hasilnya bisa kamu ubah sebelum sesi dibuka.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4">
-          {!aiReady && (
-            <Alert>
-              <AlertTitle>AI belum tersambung</AlertTitle>
-              <AlertDescription>
-                OPENAI_API_KEY di file .env.local masih kosong. Foto tetap tersimpan untuk dilihat penitip, dan teks menu dibaca dengan pembaca sederhana.
-              </AlertDescription>
-            </Alert>
-          )}
-          <FilePick kind="menu" label="Foto menu" accept="image/*" value={menuFoto} onChange={setMenuFoto} onBusyChange={busy} />
-          <Field id="menuText" label="Teks menu" hint="Satu item per baris. Harga boleh dikosongkan, misalnya bila tertera di kemasan.">
-            <Textarea
-              id="menuText"
-              value={menuText}
-              onChange={(e) => setMenuText(e.target.value)}
-              rows={5}
-              placeholder={"Contoh:\nMakanan:\nNasi goreng 15.000\nMie ayam 12k\nMinuman:\nEs teh 5\nJus alpukat"}
-            />
-          </Field>
-          <div>
-            <Button type="button" variant="secondary" onClick={readMenu} disabled={reading || uploading > 0}>
-              {reading ? "Membaca menu..." : aiReady ? "Baca menu dengan AI" : "Baca menu dari teks"}
-            </Button>
-            <p aria-live="polite" className={cn("mt-2 text-sm", readNote?.tone === "warn" ? "text-warn-foreground" : "text-muted-foreground")}>
-              {reading ? "AI sedang membaca foto dan teks, biasanya 5 sampai 20 detik." : readNote?.text}
-            </p>
-          </div>
+      <Step
+        no={2}
+        title="Isi menunya"
+        intro={`Kirim foto atau tempel teks menu, lalu tekan “Baca menu”. ${aiReady ? "AI menyusunnya menjadi daftar, dan hasilnya" : "Hasilnya"} bisa diperbaiki.`}
+      >
+        {!aiReady && (
+          <Alert className="mt-4">
+            <AlertTitle>AI belum tersambung</AlertTitle>
+            OPENAI_API_KEY di file .env.local masih kosong. Foto tetap tersimpan untuk dilihat penitip, dan teks menu dibaca dengan pembaca sederhana.
+          </Alert>
+        )}
+        <FilePick
+          id="menuFoto"
+          kind="menu"
+          label="Foto menu"
+          optional
+          hint="Foto papan atau daftar menu. Penitip bisa melihatnya."
+          accept="image/*"
+          value={menuFoto}
+          onChange={setMenuFoto}
+          onBusyChange={busy}
+        />
+        <Field id="menuText" label="Teks menu" hint="Satu menu per baris. Harga boleh dikosongkan, misalnya bila tertera di kemasan.">
+          <Textarea
+            id="menuText"
+            aria-describedby="menuText-hint"
+            value={menuText}
+            onChange={(e) => setMenuText(e.target.value)}
+            rows={6}
+            placeholder={"Makanan:\nNasi goreng 15.000\nMie ayam 12k\nMinuman:\nEs teh 5\nJus alpukat…"}
+          />
+        </Field>
+        <Button type="button" variant="secondary" className="mt-3" onClick={readMenu} disabled={reading || uploading > 0} focusableWhenDisabled>
+          {reading ? <Spinner /> : <ScanTextIcon aria-hidden />}
+          {reading ? "Membaca menu…" : "Baca menu"}
+        </Button>
+        <p aria-live="polite" className={cn("mt-2", readNote?.tone === "warn" ? "font-semibold text-destructive" : "text-muted-foreground")}>
+          {reading ? (aiReady ? "AI sedang membaca foto dan teks, biasanya 5 sampai 20 detik." : "Sebentar…") : readNote?.text}
+        </p>
 
-          <div>
-            <h3 className="text-base font-semibold">
-              Daftar menu <span className="text-muted-foreground">({rows.length} item)</span>
-            </h3>
-            {!rows.length ? (
-              <p className="mt-1 text-sm text-muted-foreground">Belum ada item. Baca menu di atas, atau tambah item manual.</p>
-            ) : (
-              <ul className="mt-2 grid grid-cols-1 gap-2">
-                {rows.map((r, i) => (
-                  <li key={r.rowId} className="grid grid-cols-[minmax(0,1fr)_7rem_2.75rem] gap-2 border-b border-border pb-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_8rem_2.75rem]">
-                    <Input aria-label={`Nama item ${i + 1}`} placeholder="Nama item" value={r.nama} onChange={(e) => updateRow(r.rowId, { nama: e.target.value })} className="col-span-3 sm:col-span-1" />
-                    <Input aria-label={`Kategori item ${i + 1}`} placeholder="Kategori" value={r.kategori} onChange={(e) => updateRow(r.rowId, { kategori: e.target.value })} />
-                    <Input aria-label={`Harga item ${i + 1}, opsional`} placeholder="Harga" inputMode="numeric" value={r.harga} onChange={(e) => updateRow(r.rowId, { harga: digits(e.target.value) })} className="tabular" />
-                    <Button type="button" variant="ghost" size="icon" aria-label={`Hapus item ${i + 1}${r.nama ? `: ${r.nama}` : ""}`} onClick={() => setRows((rs) => rs.filter((x) => x.rowId !== r.rowId))}>
-                      ×
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Button type="button" variant="ghost" className="mt-2" onClick={() => setRows((rs) => [...rs, newRow({ kategori: rs.at(-1)?.kategori ?? "" })])}>
-              + Tambah item manual
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+        <h3 className="mt-6 text-[1.05rem]">Daftar menu ({rows.length})</h3>
+        <FieldError id="menu-error">{errors.menu}</FieldError>
+        {!rows.length ? (
+          <p className="mt-1 text-muted-foreground">Belum ada menu. Baca menu di atas, atau tambah satu per satu.</p>
+        ) : (
+          <ul className="mt-2.5">
+            {rows.map((r, i) => (
+              <li
+                key={r.rowId}
+                className={cn(
+                  "grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_3.2rem] gap-2 border-t border-border py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_3.2rem]",
+                  fresh && "animate-enter",
+                )}
+                style={fresh ? { animationDelay: `${Math.min(i, 12) * 55}ms` } : undefined}
+              >
+                <Input
+                  id={`${r.rowId}-nama`}
+                  aria-label={`Nama menu ${i + 1}`}
+                  aria-invalid={errors[r.rowId] ? true : undefined}
+                  aria-describedby={errors[r.rowId] ? "menu-error" : undefined}
+                  placeholder="Nama menu…"
+                  autoComplete="off"
+                  value={r.nama}
+                  onChange={(e) => updateRow(r.rowId, { nama: e.target.value })}
+                  className="col-span-3 sm:col-span-1"
+                />
+                <Input
+                  aria-label={`Jenis menu ${i + 1}`}
+                  placeholder="Jenis…"
+                  autoComplete="off"
+                  value={r.kategori}
+                  onChange={(e) => updateRow(r.rowId, { kategori: e.target.value })}
+                />
+                <MoneyInput aria-label={`Harga menu ${i + 1}, boleh kosong`} placeholder="Harga…" value={r.harga} onValueChange={(harga) => updateRow(r.rowId, { harga })} />
+                <Button type="button" variant="outline" className="px-0" aria-label={`Hapus ${r.nama || `menu ${i + 1}`}`} onClick={() => removeRow(r, i)}>
+                  <Trash2Icon aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button data-form-error={errors.menu && !rows.length ? "" : undefined} type="button" variant="outline" className="mt-3.5" onClick={addRow}>
+          <PlusIcon aria-hidden />
+          Tambah menu
+        </Button>
+      </Step>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Pembayaran</CardTitle>
-          <CardDescription>Isi minimal salah satu: QRIS atau rekening lengkap.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4">
-          <FilePick kind="qris" label="Foto QRIS" accept="image/*" value={qris} onChange={setQris} onBusyChange={busy} />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field id="bank" label="Bank / e-wallet">
-              <Input id="bank" value={f.bank} onChange={set("bank")} placeholder="Contoh: BCA" autoComplete="off" />
-            </Field>
-            <Field id="nomor" label="Nomor rekening">
-              <Input id="nomor" value={f.nomor} onChange={set("nomor")} inputMode="numeric" autoComplete="off" />
-            </Field>
-          </div>
-          <Field id="atasNama" label="Atas nama">
-            <Input id="atasNama" value={f.atasNama} onChange={set("atasNama")} autoComplete="off" />
+      <Step no={3} title="Ke mana mereka membayar?" intro="Isi salah satu: QRIS atau rekening lengkap.">
+        <FilePick
+          id="qris"
+          kind="qris"
+          label="Gambar QRIS"
+          hint="Foto atau tangkapan layar QRIS."
+          accept="image/*"
+          value={qris}
+          onChange={(file) => {
+            clear("qris");
+            setQris(file);
+          }}
+          onBusyChange={busy}
+          error={errors.qris}
+        />
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          <Field id="bank" label="Bank atau e-wallet" error={errors.bank}>
+            <Input {...bind("bank")} placeholder="Contoh: BCA…" autoComplete="off" />
           </Field>
-          <Field id="biaya" label="Ongkir / biaya lain (Rp)" hint="Dibagi rata ke semua penitip, dibulatkan ke atas.">
-            <Input id="biaya" value={f.biayaLain} onChange={(e) => setF((p) => ({ ...p, biayaLain: digits(e.target.value) }))} inputMode="numeric" placeholder="0" className="tabular" />
+          <Field id="nomor" label="Nomor rekening" error={errors.nomor}>
+            <Input {...bind("nomor")} inputMode="numeric" spellCheck={false} autoComplete="off" />
           </Field>
-        </CardContent>
-      </Card>
-
-      <ActionBar>
-        <div className="mx-auto flex max-w-3xl items-center justify-end gap-2 px-4 py-3">
-          <Link href={backHref} className={buttonVariants({ variant: "ghost" })}>
-            Batal
-          </Link>
-          <Button type="submit" size="lg" className="rounded-full" disabled={saving || uploading > 0}>
-            {saving ? "Menyimpan..." : initial ? "Simpan perubahan" : "Buka sesi"}
-          </Button>
         </div>
-      </ActionBar>
-    </form>
-  );
-}
+        <Field id="atasNama" label="Atas nama" error={errors.atasNama}>
+          <Input {...bind("atasNama")} autoComplete="off" />
+        </Field>
+        <Field id="biayaLain" label="Ongkir" optional hint="Dibagi rata ke semua penitip, dibulatkan ke atas.">
+          <MoneyInput id="biayaLain" placeholder="Contoh: 12.000…" value={f.biayaLain} onValueChange={(v) => put("biayaLain", v)} {...describe("biayaLain", { hint: true })} />
+        </Field>
+      </Step>
 
-function Field({ id, label, hint, required, children }: { id: string; label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-1 gap-2">
-      <Label htmlFor={id}>
-        {label}
-        {required && <span className="font-normal text-muted-foreground">(wajib)</span>}
-      </Label>
-      {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
+      <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
+        <Link href={backHref} className={buttonVariants({ variant: "ghost" })}>
+          Batal
+        </Link>
+        <Button type="submit" disabled={saving || uploading > 0} focusableWhenDisabled>
+          {saving ? <Spinner /> : <CheckIcon aria-hidden />}
+          {saving ? "Menyimpan…" : initial ? "Simpan perubahan" : "Buka sesi"}
+        </Button>
+      </div>
+    </form>
   );
 }

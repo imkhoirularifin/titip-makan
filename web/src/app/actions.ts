@@ -337,7 +337,7 @@ export async function submitPayment(raw: z.infer<typeof paymentInput>) {
     });
     const total = shares.reduce((t, x) => t + x.jumlah, 0);
 
-    await db.transaction(async (tx) => {
+    const paymentId = await db.transaction(async (tx) => {
       // Lock the chosen orders so two people cannot pay the same order at once.
       await tx.execute(sql`select id from ${schema.orders} where id in ${v.orderIds} for update`);
       const taken = await tx
@@ -358,10 +358,12 @@ export async function submitPayment(raw: z.infer<typeof paymentInput>) {
         })
         .returning({ id: schema.payments.id });
       await tx.insert(schema.paymentOrders).values(shares.map((x) => ({ paymentId: payment.id, ...x })));
+      return payment.id;
     });
     if (!(await getMyName())) await setMyName(v.pembayar);
     refreshSession(v.sessionId);
+    return paymentId;
   });
-  if (result.ok) redirect(`/sesi/${raw.sessionId}?bayar=terkirim`);
+  if (result.ok) redirect(`/sesi/${raw.sessionId}/lunas/${result.data}`);
   return result;
 }

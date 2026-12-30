@@ -1,35 +1,28 @@
 "use client";
 
-import { useActionState } from "react";
+import { LogInIcon } from "lucide-react";
+import { useActionState, useEffect, useRef } from "react";
 import { login } from "@/app/actions";
+import { describe, Field, pointTo } from "@/components/field";
+import { Spinner } from "@/components/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(login, null);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (state?.error) pointTo(input.current);
+  }, [state]);
   return (
-    <form action={action} className="mt-6 grid grid-cols-1 gap-4">
+    <form action={action} className="surface mx-auto mt-[clamp(0rem,4vw,3rem)] max-w-[29rem] px-[1.1rem] pt-5 pb-6 sm:px-7 sm:pt-6 sm:pb-7">
       <input type="hidden" name="next" value={next} />
-      <div className="grid grid-cols-1 gap-2">
-        <Label htmlFor="password">Password admin</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          aria-invalid={!!state?.error}
-          aria-describedby={state?.error ? "password-error" : undefined}
-        />
-        {state?.error && (
-          <p id="password-error" role="alert" className="text-sm text-destructive">
-            {state.error}
-          </p>
-        )}
-      </div>
-      <Button type="submit" size="lg" className="rounded-full" disabled={pending}>
-        {pending ? "Memeriksa..." : "Masuk"}
+      <Field id="password" label="Password admin" error={state?.error} className="mt-0">
+        <Input ref={input} id="password" name="password" type="password" autoComplete="current-password" required {...describe("password", { error: state?.error })} />
+      </Field>
+      <Button type="submit" className="mt-6 w-full" disabled={pending} focusableWhenDisabled>
+        {pending ? <Spinner /> : <LogInIcon aria-hidden />}
+        {pending ? "Memeriksa…" : "Masuk"}
       </Button>
     </form>
   );

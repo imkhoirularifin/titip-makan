@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Backdrop } from "@/components/backdrop";
+import { Page } from "@/components/page";
+import { BackLink, EmptyState, PageTitle } from "@/components/page-frame";
 import { buttonVariants } from "@/components/ui/button";
 import { isAdmin } from "@/lib/auth";
 import { env } from "@/lib/env";
@@ -18,22 +19,41 @@ export default async function EditSessionPage(props: PageProps<"/sesi/[id]/ubah"
   const s = await getSession(id);
   if (!s) notFound();
 
+  const back = <BackLink href={`/sesi/${s.id}`}>Kembali ke {s.nama}</BackLink>;
+
   if (s.status !== "buka") {
     return (
-      <div className="rounded-2xl bg-card p-6">
-        <h1 className="text-2xl font-semibold">Sesi sudah ditutup</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Sesi yang sudah ditutup tidak bisa diubah. Untuk harga yang belum ada, pakai tombol Lengkapi harga di halaman sesi.</p>
-        <Link href={`/sesi/${s.id}`} className={buttonVariants({ variant: "outline", className: "mt-4" })}>
-          Kembali ke sesi
-        </Link>
-      </div>
+      <Page
+        header={
+          <>
+            {back}
+            <PageTitle>Sesi sudah ditutup</PageTitle>
+          </>
+        }
+      >
+        <EmptyState
+          className="max-w-[44rem]"
+          action={
+            <Link href={`/sesi/${s.id}`} className={buttonVariants({ variant: "outline" })}>
+              Kembali ke sesi
+            </Link>
+          }
+        >
+          Sesi yang sudah ditutup tidak bisa diubah. Untuk harga yang belum ada, pakai tombol Lengkapi harga di halaman sesi.
+        </EmptyState>
+      </Page>
     );
   }
 
   return (
-    <>
-      <Backdrop photo="leavesDark" />
-      <h1 className="mb-5 text-3xl font-semibold">Ubah sesi</h1>
+    <Page
+      header={
+        <>
+          {back}
+          <PageTitle>Ubah sesi</PageTitle>
+        </>
+      }
+    >
       <SessionForm
         aiReady={!!env.OPENAI_API_KEY}
         initial={{
@@ -49,6 +69,6 @@ export default async function EditSessionPage(props: PageProps<"/sesi/[id]/ubah"
           menu: s.menu,
         }}
       />
-    </>
+    </Page>
   );
 }

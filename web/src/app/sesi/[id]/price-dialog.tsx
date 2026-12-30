@@ -1,12 +1,13 @@
 "use client";
 
+import { CheckIcon, TagIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { fillPrices } from "@/app/actions";
+import { Field, FieldError, MoneyInput } from "@/components/field";
+import { Spinner } from "@/components/spinner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { MenuItemDTO } from "@/lib/domain";
 
 export function PriceDialog({ sessionId, missing }: { sessionId: string; missing: MenuItemDTO[] }) {
@@ -17,9 +18,7 @@ export function PriceDialog({ sessionId, missing }: { sessionId: string; missing
 
   function save(e: React.FormEvent) {
     e.preventDefault();
-    const prices = missing
-      .map((m) => ({ menuItemId: m.id, harga: Number(values[m.id] || 0) }))
-      .filter((p) => p.harga > 0);
+    const prices = missing.map((m) => ({ menuItemId: m.id, harga: Number(values[m.id] || 0) })).filter((p) => p.harga > 0);
     if (!prices.length) {
       setError("Isi minimal satu harga.");
       return;
@@ -32,40 +31,44 @@ export function PriceDialog({ sessionId, missing }: { sessionId: string; missing
       }
       setOpen(false);
       setValues({});
+      setError("");
       toast.success(`${res.data} harga tersimpan. Total titipan sudah dihitung ulang.`);
     });
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" size="sm" />}>Lengkapi harga sekarang</DialogTrigger>
+      <DialogTrigger render={<Button variant="outline" size="icon-lg" className="tip" aria-label="Lengkapi harga" />}>
+        <TagIcon aria-hidden />
+      </DialogTrigger>
       <DialogContent>
-        <form onSubmit={save} className="grid grid-cols-1 gap-4" noValidate>
+        <form onSubmit={save} className="flex min-h-0 flex-auto flex-col" noValidate>
           <DialogHeader>
             <DialogTitle>Lengkapi harga</DialogTitle>
-            <DialogDescription>Harga yang diisi langsung dipakai di semua titipan yang memesan menu ini. Boleh diisi sebagian dulu.</DialogDescription>
           </DialogHeader>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          {missing.map((m) => (
-            <div key={m.id} className="grid grid-cols-1 gap-2">
-              <Label htmlFor={`p-${m.id}`}>{m.nama}</Label>
-              <Input
-                id={`p-${m.id}`}
-                inputMode="numeric"
-                placeholder="Harga dalam rupiah"
-                className="tabular"
-                value={values[m.id] ?? ""}
-                onChange={(e) => setValues((v) => ({ ...v, [m.id]: e.target.value.replace(/[^\d]/g, "") }))}
-              />
+          <DialogBody>
+            <DialogDescription>Harga yang diisi langsung dipakai di semua titipan yang memesan menu ini. Boleh diisi sebagian dulu.</DialogDescription>
+            {missing.map((m) => (
+              <Field key={m.id} id={`p-${m.id}`} label={m.nama}>
+                <MoneyInput
+                  id={`p-${m.id}`}
+                  placeholder="Contoh: 12.000…"
+                  value={values[m.id] ?? ""}
+                  onValueChange={(v) => {
+                    setError("");
+                    setValues((old) => ({ ...old, [m.id]: v }));
+                  }}
+                />
+              </Field>
+            ))}
+            <div className="mt-3">
+              <FieldError>{error}</FieldError>
             </div>
-          ))}
+          </DialogBody>
           <DialogFooter>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Menyimpan..." : "Simpan harga"}
+            <Button type="submit" disabled={pending} focusableWhenDisabled>
+              {pending ? <Spinner /> : <CheckIcon aria-hidden />}
+              {pending ? "Menyimpan…" : "Simpan harga"}
             </Button>
           </DialogFooter>
         </form>
