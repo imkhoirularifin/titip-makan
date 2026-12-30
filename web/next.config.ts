@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Slim Docker/Coolify runtime image: only traced server + static assets.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
